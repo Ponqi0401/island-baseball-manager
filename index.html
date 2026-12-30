@@ -253,8 +253,10 @@ if(last){top.forEach(p=>{if(S.fa.includes(p)&&!p.bid&&Math.random()<.6){const t=
 else{f.d++;top.concat(S.fa.filter(p=>p.bid&&!top.includes(p))).forEach(p=>{if(!S.fa.includes(p)||Math.random()>=(shown(ov(p))>=86?.6:p.bid?.25:.1))return;const t=pickT(p);if((f.got[t]||0)>=8)return;const T=S.teams[t],w=count(T)>=60&&worst(T);if(w&&faWorth(p)<=faWorth(w)+2)return;const y=old(p)?1+R(2):1+R(3),c=Math.round(want(p,y,true,t)*(.92+Math.random()*.25+(cityOf(t)[2]-3)*.03)*eager(t,p));if(c*12>(aiRoom(t)-offered(t))*SPEND[plan(t)])return;if(!p.ai||c/want(p,y,true,t)>score(p,p.ai))p.ai={t,y,c,d:f.d}});msg=news.join('、')}
 save();draw();if(S.fw&&rivals().length)dialog('<h2>電腦出價比你高，要跟進嗎？</h2>'+rivalRows(rivals()))}
 const mo=p=>Math.round(p.mo??75),sad=p=>mo(p)<60,moTxt=p=>sad(p)?`<b style="color:#e0453a">${mo(p)}</b>`:mo(p);
+// 季中選秀新人：選秀當年和隔年，不因出賽少而降士氣
+function newDraftee(p){const m=/^(\d+) 季中選秀/.exec(p.dr||'');return !!m&&2025+S.year-m[1]<2}
 function mood(p,frac){if(p.inj)return;frac=Math.max(.1,frac-(p.miss||0)/120);const v=shown(ov(p)),need=v<70?0:v<75?.15:v<80?.3:v<85?.5:.65;let use=(isP(p)?Math.max(p.outs/450,p.g/55):(p.ab+p.bb)/450)/frac;if(v<75)use=Math.max(use,(p.fg||0)/(frac*60));let m=p.mo??75;
-if(use>=need)m+=need?(use>.5?4:3):(use>.2?3:m<75?2:0);else if(!p.got)m-=Math.round(6*(1-use/need));delete p.got;p.mo=Math.max(20,Math.min(Math.max(95,p.mo??75),m));
+if(use>=need)m+=need?(use>.5?4:3):(use>.2?3:m<75?2:0);else if(!p.got&&!newDraftee(p))m-=Math.round(6*(1-use/need));delete p.got;p.mo=Math.max(20,Math.min(Math.max(95,p.mo??75),m));
 if(sad(p))for(const k in KEYS)if(p[k]&&Math.random()<.35)p[k]=Math.max(20,p[k]-1)}
 const abroadOdds=p=>{const v=shown(ov(p)),a=p.age;return v>=90?(a<=25?.35:a<=29?.18:a<=32?.08:.02):v>=85&&a<=25?.08:0};
 const fee=p=>Math.round(market(p)*60*(p.age<=25?1.5:1)/100)*100;
@@ -429,10 +431,10 @@ function confirmAct(act,k,i){const p=S.teams[S.me][k][i],word=act==='cut'?'釋�
 function doAct(act,k,i){document.getElementById('card').close();const p=S.teams[S.me][k][i];if(act==='cut')cutP(k,i);else{move(k,i);msg=p.name+(k==='a'?' 已下放二軍':' 已升上一軍');draw()}}
 function dialog(h){const el=document.getElementById('card');el.innerHTML=h+'<form method="dialog"><button>取消</button></form>';if(!el.open)el.showModal()}
 const rookie=()=>{const p=vet();p.age=18+R(5);for(const k of ['con','pow','eye','stf','ctl','spd','def'])if(p[k])p[k]=Math.max(20,p[k]-8);p.pot=Math.min(95,ov(p)+3+R(20));return p};
-function take(ti,p,y=3){p.dr=`${2025+S.year} 季中選秀 第 ${Math.floor(S.draft.turn/6)+1} 輪・總順位 ${S.draft.turn+1}`;p.home=true;p.since=S.year;p.prot=true;if(ti===S.me){contract(p,y,7);p.mo=75;p.home=true;S.fin.spent-=84}S.teams[ti].b.push(zero(p));S.draft.news.push(`${TEAMS[ti]}選 ${p.name}`);S.draft.turn++}
+function take(ti,p,y=3){p.dr=`${2025+S.year} 季中選秀 第 ${Math.floor(S.draft.turn/6)+1} 輪・總順位 ${S.draft.turn+1}`;p.home=true;p.since=S.year;p.prot=true;contract(p,y,7);if(ti===S.me){p.mo=75;p.home=true;S.fin.spent-=84}S.teams[ti].b.push(zero(p));S.draft.news.push(`${TEAMS[ti]}選 ${p.name}`);S.draft.turn++}
 function cpu(){const d=S.draft;while(d.turn<30&&d.order[d.turn%6]!==S.me){const v=new Map(d.pool.map(p=>[p,aiDraft(d.order[d.turn%6],p)+(Math.random()*2-1)*scoutW()]));d.pool.sort((a,b)=>v.get(b)-v.get(a));take(d.order[d.turn%6],d.pool.shift())}if(d.turn>=30){S.draft=null;S.drafted=true;tab='二軍';msg='選秀結束，新秀已進入二軍（本季受保護）'}save()}
-function draftOffer(i){const p=S.draft.pool[i];dialog(`<h2>確定要選 ${p.name} 嗎？</h2><p>直接簽 2 年，年薪 ${money(84)}。</p><div class="row"><button class="go" onclick="draftPick(${i})">確定選他</button></div>`)}
-function draftPick(i){document.getElementById('card').close();take(S.me,S.draft.pool.splice(i,1)[0],2);cpu();draw()}
+function draftOffer(i){const p=S.draft.pool[i];dialog(`<h2>確定要選 ${p.name} 嗎？</h2><p>直接簽 3 年，年薪 ${money(84)}。前兩年待在二軍不會影響士氣。</p><div class="row"><button class="go" onclick="draftPick(${i})">確定選他</button></div>`)}
+function draftPick(i){document.getElementById('card').close();take(S.me,S.draft.pool.splice(i,1)[0]);cpu();draw()}
 function record(p,team){if(p.farm&&p.farm.g)row(p,p.farm,team+'二軍');if(p.g)row(p,p,team)}
 function row(p,q,team){const y=2025+S.year;(p.hist=p.hist||[]).push(isP(p)?[y,team,p.age,q.g,q.w,q.l,ip(q),q.k,era(q)]:[y,team,p.age,q.g,q.ab+q.bb+q.sf,q.h,q.hr,q.rbi,q.sb,f3(q.h/(q.ab||1)),f3(obp(q)+slg(q))])}
 const done=p=>p.age>=36&&ov(p)<=50;
@@ -505,7 +507,7 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.2.1';let started=false;
+const VER='0.2.2';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
@@ -532,7 +534,7 @@ function guide(){const G=[
 ['陣容（一軍／二軍）','用下拉選單切換打者或投手，「自動整隊」只整理目前看的那一類。一軍投手可選 5 或 6 人輪值；先發、中繼、終結可自由指定。點球員名字可在球員卡做異動。一軍上限 28 人，全隊 60 人。'],
 ['比賽（戰績／排行榜）','戰績看上半季、全年排名和最近比賽，「詳細數據」看單場成績。排行榜看各項數據領先者。'],
 ['自由市場','用排序按鈕找人，談約時填年數和年薪（最低 84 萬），不用簽約金。'],
-['選秀','上半季結束後舉行，共 5 輪。輪到你時選一人，直接簽 2 年、年薪 84 萬，進二軍。'],
+['選秀','上半季結束後舉行，共 5 輪。輪到你時選一人，直接簽 3 年、年薪 84 萬，進二軍。前兩年沒上一軍不會降士氣。'],
 ['交易','先點對方球隊，可切換我方或對方球員並依位置篩選，每邊最多 3 人。勾選自己的球員後按「向各隊問價」可看各隊出價。休賽季交易不受 60 人限制，開季前要降到 60 人。保護中的新秀不能交易。'],
 ['財務','看預算、球迷關注度和代言合約，設定球探預算與球團設施，也能提前談續約。打者上季 OPS+ 低於 100，續約時會適度減薪。'],
 ['設定','看玩法介紹、儲存遊戲。換手機或電腦前先「匯出存檔」，到新裝置再「匯入存檔」。也能重新開始（會刪除存檔）。']];
