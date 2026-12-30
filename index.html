@@ -134,7 +134,7 @@ placeLabels(el);
 if(c&&pc.name){const a=document.getElementById('tn'),b=document.getElementById('tc');a.value=pc.name;b.value=pc.ch}}
 function keep(){pc.name=document.getElementById('tn').value;pc.ch=document.getElementById('tc').value}
 function apply(){const m=S&&S.meta;if(m){TEAMS.splice(0,6,...m.names);COLORS.splice(0,6,...m.colors);CH.splice(0,6,...m.chars)}}
-function newGame(){keep();const c=pc.city,clean=x=>x.replace(/[<>&"'`]/g,''),others=['台北','台中','高雄','台南','桃園','新北'].filter(x=>x!==c).slice(0,5),nick=['飛鷹','海東青','黑熊','鳳凰','旗魚'];
+function newGame(){keep();track('new_game');const c=pc.city,clean=x=>x.replace(/[<>&"'`]/g,''),others=['台北','台中','高雄','台南','桃園','新北'].filter(x=>x!==c).slice(0,5),nick=['飛鷹','海東青','黑熊','鳳凰','旗魚'];
 const cols=PALETTE.filter(k=>k!==pc.color).slice(0,5);
 const meta={cities:[c,...others],names:[clean(pc.name)||c+'隊',...others.map((x,i)=>x+nick[i])],colors:[pc.color,...cols],chars:[clean(pc.ch)||c[0],...others.map(x=>x[0])]};
 const pool=Array.from({length:400},(_,i)=>{const p=i%12?vet():bat('捕手');if(i%2)for(const k of ['con','pow','eye','stf','ctl','spd','def'])if(p[k])p[k]=Math.max(20,p[k]-6);return p});
@@ -470,7 +470,7 @@ return sel2(vw,[['打者','看打者'],['投手','看投手']],'vw=this.value')+
 if(tab==='首頁')return home();if(tab==='信箱')return inbox();
 if(tab==='財務')return finView();
 if(tab==='交易')return tradeView();
-if(tab==='設定')return guide()+'<h2>設定</h2><p>版本 '+VER+'</p><div class="row"><button class="go" onclick="manualSave()">儲存遊戲</button></div><div class="row"><button onclick="exportSave()">匯出存檔</button><button onclick="importSave()">匯入存檔</button></div>'+(hasBackup()?'<div class="row"><button onclick="restoreBackup()">換回匯入前的進度</button></div>':'')+'<div class="row"><button onclick="tipsReset()">重看新手引導</button></div><p><small>遊戲也會自動儲存。重新開始會刪除目前存檔，回到選縣市畫面。</small></p>'+donateBox('喜歡這個遊戲嗎？');
+if(tab==='設定')return guide()+'<h2>設定</h2><p>版本 '+VER+'</p><div class="row"><button class="go" onclick="manualSave()">儲存遊戲</button></div><div class="row"><button onclick="exportSave()">匯出存檔</button><button onclick="importSave()">匯入存檔</button></div>'+(hasBackup()?'<div class="row"><button onclick="restoreBackup()">換回匯入前的進度</button></div>':'')+'<div class="row"><button onclick="tipsReset()">重看新手引導</button></div><p><small>遊戲也會自動儲存。重新開始會刪除目前存檔，回到選縣市畫面。</small></p><p><small>本遊戲用 Google Analytics（含 Cookie）統計瀏覽人數和遊玩進度，用來改進遊戲，不會收集姓名、隊名或存檔內容。</small></p>'+donateBox('喜歡這個遊戲嗎？');
 if(tab==='自由市場')return `<h2>自由球員</h2><p><small>可用預算 ${money(avail())}。自己開年數和年薪，不用簽約金。</small></p>`+sortBar()+table(['球員','類型','齡','總評','預期年薪',''],sorted(S.fa.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'fa',i),tag(p),p.age,chip(ov(p)),money(want(p,1,true)*12),S.off&&!S.fw?'未開放':`<button onclick="offer(${i})">談約</button>${p.ai?' <small>'+TEAMS[p.ai.t]+' '+p.ai.c+' 萬</small>':''}`])));
 if(tab==='選秀')return S.draft?`<p>第 ${Math.floor(S.draft.turn/6)+1} / 5 輪，輪到你。潛力是球探估計的範圍。<br><small>${S.draft.news.slice(-5).join('、')}</small></p>`+sortBar(1)+table(['球員','類型','齡','總評','潛力',''],sorted(S.draft.pool.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'d',i),tag(p),p.age,chip(ov(p)),potTxt(p),`<button onclick="draftOffer(${i})">選他</button>`]))):'<p>選秀在上半季結束後舉行。</p>';
 const every=f=>S.teams.flatMap((t,i)=>all2(t).filter(f).map(p=>({p,i}))),games=S.half*60+S.day;
@@ -508,7 +508,7 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.2.3';let started=false;
+const VER='0.2.4';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
@@ -712,7 +712,14 @@ function restoreBackup(){let b;try{b=localStorage.getItem(BAKKEY)}catch(e){}if(!
 
 // ===== 0.2.3：小額贊助 =====
 const DONATE='https://portaly.cc/ponqi0401';
-function donateBox(t){return `<div class="donate"><p>${t}</p><a href="${DONATE}" target="_blank" rel="noopener">☕ 贊助作者</a><p><small>自由贊助，不影響遊戲內容。會開啟 Portaly 頁面。</small></p></div>`}
+function donateBox(t){return `<div class="donate"><p>${t}</p><a href="${DONATE}" target="_blank" rel="noopener" onclick="track('donate_click')">☕ 贊助作者</a><p><small>自由贊助，不影響遊戲內容。會開啟 Portaly 頁面。</small></p></div>`}
+
+// ===== 0.2.4：瀏覽統計（只在正式網頁啟用，本機開檔不計） =====
+const GA='G-7RK5JFB2TL';
+function gtag(){(window.dataLayer=window.dataLayer||[]).push(arguments)}
+const gaOn=location.hostname==='ponqi0401.github.io';
+if(gaOn){const g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id='+GA;document.head.append(g);gtag('js',new Date());gtag('config',GA,{allow_google_signals:false,allow_ad_personalization_signals:false})}
+function track(name,data={}){if(gaOn)try{gtag('event',name,{...data,game_version:VER})}catch(e){}}
 
 // ===== 主流程 =====
 function day(){const hurt=new Set(mine().filter(p=>p.inj)),low=new Set(mine().filter(sad));playDay();
@@ -721,8 +728,8 @@ mine().filter(p=>sad(p)&&!low.has(p)).forEach(p=>post('士氣低落：'+p.name,`
 if(!S.off&&!S.po&&!S.draft&&Math.random()<.06)cpuTrade();
 if(!S.off&&!S.draft&&S.day%5===0)cpuManage();
 evDay()}
-function nextYear(){const y=S.year;startSeason();if(S.year!==y){aiRefill();faRetire();save();draw()}}
-function showTitle(app){app.innerHTML=`<div class="title"><h1>⚾ 島嶼職棒總教練</h1><button class="go" onclick="started=true;draw();scrollTo(0,0)">${S?'繼續遊戲':'開始遊戲'}</button><button onclick="importSave()">匯入存檔</button><p><small>版本 ${VER}</small></p></div>`}
+function nextYear(){const y=S.year;startSeason();if(S.year!==y){track('season_complete',{season:y});aiRefill();faRetire();save();draw()}}
+function showTitle(app){app.innerHTML=`<div class="title"><h1>⚾ 島嶼職棒總教練</h1><button class="go" onclick="started=true;track(S?'continue_game':'enter_setup');draw();scrollTo(0,0)">${S?'繼續遊戲':'開始遊戲'}</button><button onclick="importSave()">匯入存檔</button><p><small>版本 ${VER}</small></p></div>`}
 function foldSections(app){[...app.querySelectorAll('h2')].forEach((h,n)=>{if(h.closest('details'))return;
 const d=document.createElement('details'),sum=document.createElement('summary'),key=tab+h.textContent.split(/[｜（]/)[0];d.className='fold';sum.textContent=h.textContent;d.append(sum);
 while(h.nextSibling&&!['H2','H3','SECTION','DETAILS'].includes(h.nextSibling.nodeName)&&!h.nextSibling.classList?.contains('dock'))d.append(h.nextSibling);
