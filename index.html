@@ -66,6 +66,7 @@ section{margin:6px 0;padding:8px 10px}h2{margin:8px 0 4px}.sub,.row{margin:6px 0
 .cards tr.head{flex-wrap:nowrap;overflow-x:auto;padding:2px 6px}.cards tr.head::after{display:none}.cards tr.head th:not(:has(button)){display:none}.cards tr.head[hidden]{display:none}
 .more{display:flex;gap:8px;margin:6px 0}.more button{flex:1;min-height:44px}
 .tip{background:var(--card);border:2px solid #f2b705;border-radius:12px;padding:10px 12px;margin:8px 0}.tip p{margin:6px 0}
+.donate{background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0;text-align:center}.donate p{margin:4px 0}.donate a{display:block;padding:12px;margin:6px 0;border-radius:10px;background:#f2b705;color:#17181c;font-weight:700;text-decoration:none}
 </style></head><body><main id="app"></main><dialog id="card"></dialog>
 <script>
 const KEY='island-gm-v2',TEAMS=['台北雲豹','新北海東青','桃園飛魚','台中黑熊','台南鳳凰','高雄旗魚'];
@@ -460,7 +461,7 @@ const tr=(c,attr='')=>`<tr ${attr}>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`;
 const avg=p=>(p.h/(p.ab||1)).toFixed(3),era=p=>p.outs?(p.r*27/p.outs).toFixed(2):'-';
 function stand(f){const o=order(f),t=f(o[0]);return table(['球隊','勝','敗','和','勝率','勝差'],o.map(i=>{const r=f(i);return tr([TEAMS[i],r.w,r.l,r.t,pct(r).toFixed(3),((t.w-r.w+r.l-t.l)/2)||'-'],i===S.me?'class="me"':'')}))}
 function view(){const t=S.teams[S.me];roles(t);
-if(tab==='戰績'){let h='';if(S.post)h+=(S.po?'<h2>季後賽進行中</h2>':`<h2>${TEAMS[S.winner]}拿下總冠軍</h2>`)+S.post.map(p=>`<h2>${p.label}</h2><p>${TEAMS[p.a]} ${p.x}：${p.y} ${TEAMS[p.b]}${p.bonus?'（含前者 1 勝優勢）':''}<br><small>${p.s.join('<br>')}</small></p>`).join('');
+if(tab==='戰績'){let h='';if(S.post)h+=(S.po?'<h2>季後賽進行中</h2>':`<h2>${TEAMS[S.winner]}拿下總冠軍</h2>${S.winner===S.me?donateBox('恭喜奪冠！喜歡的話，歡迎請作者喝杯飲料'):''}`)+S.post.map(p=>`<h2>${p.label}</h2><p>${TEAMS[p.a]} ${p.x}：${p.y} ${TEAMS[p.b]}${p.bonus?'（含前者 1 勝優勢）':''}<br><small>${p.s.join('<br>')}</small></p>`).join('');
 if(S.log.length)h+='<h2>最近比賽日（客隊在前）</h2>'+S.log.map((g,n)=>(g.box?`<div class="row"><button onclick="showBox(${n})">${TEAMS[g.a]} 對 ${TEAMS[g.h]}　詳細數據</button></div>`:'')+table(['球隊',...g.ai.map((_,i)=>i+1),'分'],[tr([TEAMS[g.a],...g.ai,g.as]),tr([TEAMS[g.h],...g.ai.map((_,i)=>g.hi[i]??'x'),g.hs])])).join('<br>');
 const top=`<h2>${S.half===0?'上':'下'}半季</h2>`+stand(i=>S.rec[Math.min(S.half,1)][i])+'<h2>全年</h2>'+stand(year);return h+top}
 if(tab==='一軍'||tab==='二軍'){const k=tab==='一軍'?'a':'b',l=t[k].map((p,i)=>({p,i}));
@@ -469,7 +470,7 @@ return sel2(vw,[['打者','看打者'],['投手','看投手']],'vw=this.value')+
 if(tab==='首頁')return home();if(tab==='信箱')return inbox();
 if(tab==='財務')return finView();
 if(tab==='交易')return tradeView();
-if(tab==='設定')return guide()+'<h2>設定</h2><p>版本 '+VER+'</p><div class="row"><button class="go" onclick="manualSave()">儲存遊戲</button></div><div class="row"><button onclick="exportSave()">匯出存檔</button><button onclick="importSave()">匯入存檔</button></div>'+(hasBackup()?'<div class="row"><button onclick="restoreBackup()">換回匯入前的進度</button></div>':'')+'<div class="row"><button onclick="tipsReset()">重看新手引導</button></div><p><small>遊戲也會自動儲存。重新開始會刪除目前存檔，回到選縣市畫面。</small></p>';
+if(tab==='設定')return guide()+'<h2>設定</h2><p>版本 '+VER+'</p><div class="row"><button class="go" onclick="manualSave()">儲存遊戲</button></div><div class="row"><button onclick="exportSave()">匯出存檔</button><button onclick="importSave()">匯入存檔</button></div>'+(hasBackup()?'<div class="row"><button onclick="restoreBackup()">換回匯入前的進度</button></div>':'')+'<div class="row"><button onclick="tipsReset()">重看新手引導</button></div><p><small>遊戲也會自動儲存。重新開始會刪除目前存檔，回到選縣市畫面。</small></p>'+donateBox('喜歡這個遊戲嗎？');
 if(tab==='自由市場')return `<h2>自由球員</h2><p><small>可用預算 ${money(avail())}。自己開年數和年薪，不用簽約金。</small></p>`+sortBar()+table(['球員','類型','齡','總評','預期年薪',''],sorted(S.fa.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'fa',i),tag(p),p.age,chip(ov(p)),money(want(p,1,true)*12),S.off&&!S.fw?'未開放':`<button onclick="offer(${i})">談約</button>${p.ai?' <small>'+TEAMS[p.ai.t]+' '+p.ai.c+' 萬</small>':''}`])));
 if(tab==='選秀')return S.draft?`<p>第 ${Math.floor(S.draft.turn/6)+1} / 5 輪，輪到你。潛力是球探估計的範圍。<br><small>${S.draft.news.slice(-5).join('、')}</small></p>`+sortBar(1)+table(['球員','類型','齡','總評','潛力',''],sorted(S.draft.pool.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'d',i),tag(p),p.age,chip(ov(p)),potTxt(p),`<button onclick="draftOffer(${i})">選他</button>`]))):'<p>選秀在上半季結束後舉行。</p>';
 const every=f=>S.teams.flatMap((t,i)=>all2(t).filter(f).map(p=>({p,i}))),games=S.half*60+S.day;
@@ -507,7 +508,7 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.2.2';let started=false;
+const VER='0.2.3';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
@@ -708,6 +709,10 @@ try{loadState(next);msg='存檔已匯入';draw()}catch(e){loadState(old?JSON.par
 if(old)try{localStorage.setItem(BAKKEY,old)}catch(e){}
 save();draw();scrollTo(0,0)}
 function restoreBackup(){let b;try{b=localStorage.getItem(BAKKEY)}catch(e){}if(!b)return;const now=JSON.stringify(S);loadState(JSON.parse(b));try{localStorage.setItem(BAKKEY,now)}catch(e){}save();msg='已換回匯入前的進度';draw()}
+
+// ===== 0.2.3：小額贊助 =====
+const DONATE='https://portaly.cc/ponqi0401';
+function donateBox(t){return `<div class="donate"><p>${t}</p><a href="${DONATE}" target="_blank" rel="noopener">☕ 贊助作者</a><p><small>自由贊助，不影響遊戲內容。會開啟 Portaly 頁面。</small></p></div>`}
 
 // ===== 主流程 =====
 function day(){const hurt=new Set(mine().filter(p=>p.inj)),low=new Set(mine().filter(sad));playDay();
