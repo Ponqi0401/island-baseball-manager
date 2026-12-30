@@ -140,7 +140,7 @@ S={me:0,year:1,fa:[],meta,exp:{pool,n:0},teams:meta.names.map(()=>({next:0,a:[],
 const turnOf=n=>{const r=Math.floor(n/6);return r%2?5-n%6:n%6};
 const worth=p=>ov(p)+Math.max(0,27-p.age)*.8;
 function expPick(ti,i){const p=S.exp.pool.splice(i,1)[0];p.dr=`擴編選秀 第 ${Math.floor(S.exp.n/6)+1} 輪・總順位 ${S.exp.n+1}`;S.teams[ti].b.push(p);(S.exp.log??=[]).push([S.exp.n+1,ti,p.name,p.pos,ov(p)]);S.exp.log=S.exp.log.slice(-12);S.exp.n++}
-function cpuPick(ti){const l=S.teams[ti].b,np=l.filter(isP).length,want=np<(l.length+1)*.46,c=l.filter(p=>p.pos==='捕手').length<4&&l.length>20;let b=-1,bv=-1e9;S.exp.pool.forEach((p,i)=>{const v=worth(p)+(isP(p)===want?50:0)+(c&&p.pos==='捕手'?60:0);if(v>bv){bv=v;b=i}});expPick(ti,b)}
+function cpuPick(ti){const l=S.teams[ti].b,np=l.filter(isP).length,want=np<(l.length+1)*.46,c=l.filter(p=>p.pos==='捕手').length<4&&l.length>20;let b=-1,bv=-1e9;S.exp.pool.forEach((p,i)=>{const v=worth(p)+(fitNeed(l,p)-1)*10+(isP(p)===want?50:0)+(c&&p.pos==='捕手'?60:0);if(v>bv){bv=v;b=i}});expPick(ti,b)}
 function expRun(mine=0){while(S.exp.n<360){const ti=turnOf(S.exp.n);if(ti===S.me){if(mine<=0)break;mine--}cpuPick(ti)}if(S.exp.n>=360){S.teams.forEach(t=>arrange(t));S.fa=S.exp.pool.sort(best).slice(0,40);delete S.exp;msg='擴編選秀完成，球季開始！'}save()}
 function draftMine(i){expPick(S.me,i);expRun();draw()}
 function expAuto(n){expRun(n);draw()}
@@ -153,7 +153,7 @@ const av=t.b.filter(p=>isP(p)&&!p.inj&&!p.hold&&!p.today),of=x=>pick(av.filter(p
 const pitStats=p=>[['出賽',p.g],['先發',p.gs],['勝',p.w],['敗',p.l],['局數',ip(p)],['被安打',p.h],['被全壘打',p.hr],['四壞',p.bb],['三振',p.k],['失分',p.r],['防禦率',era(p)],['WHIP',p.outs?((p.h+p.bb)*3/p.outs).toFixed(2):'-']];
 function batStats(p,farmLg){const L={h:0,bb:0,ab:0,sf:0,d2:0,d3:0,hr:0};S.teams.forEach(t=>all2(t).filter(q=>!isP(q)).forEach(q=>{const x=farmLg?q.farm:q;if(x)for(const k in L)L[k]+=x[k]}));const n=p.ab+p.bb+p.sf;return[['出賽',p.g],['打席',n],['打數',p.ab],['得分',p.rs],['安打',p.h],['一安',p.h-p.d2-p.d3-p.hr],['二安',p.d2],['三安',p.d3],['全壘打',p.hr],['打點',p.rbi],['盜壘',p.sb],['盜壘失敗',p.cs],['四壞',p.bb],['三振',p.so],['AVG',f3(p.h/(p.ab||1))],['OBP',f3(obp(p))],['SLG',f3(slg(p))],['OPS',f3(obp(p)+slg(p))],['OPS+',n&&L.ab?Math.round(100*(obp(p)/obp(L)+slg(p)/slg(L)-1)):'-']]}
 const MONTHS=['11月','12月','1月','2月','3月'],KEYS={con:'打擊',pow:'力量',eye:'選球',spd:'速度',def:'守備',stf:'球威',ctl:'控球',sta:'體力值'};
-function offMonth(){const m=S.om||0;S.om=m+1;tab='首頁';msg=MONTHS[m]+'結束';if(m===0){S.fw={d:1,got:{}};aiOpen();S.om=1;tab='自由市場';msg='12 月自由球員談約期開始，共 14 天'}save();draw()}
+function offMonth(){if(evPending()){evShow();return}const m=S.om||0;S.om=m+1;for(let k=0;k<2;k++)if(Math.random()<.5)cpuTrade();tab='首頁';msg=MONTHS[m]+'結束';if(m===0){S.fw={d:1,got:{}};aiOpen();S.om=1;tab='自由市場';msg='12 月自由球員談約期開始，共 14 天'}save();draw()}
 function report(){const arrow=d=>d>0?`<b style="color:#2e9e45">▲${d}</b>`:d<0?`<b style="color:#e0453a">▼${-d}</b>`:'－',l=all2(S.teams[S.me]).filter(p=>p.base).map(p=>({p,d:ov(p)-p.base.ov})).sort((a,b)=>b.d-a.d);
 return `<section><h2>本季能力變化</h2>`+table(['球員','總評','變化','各項能力'],l.map(({p,d})=>tr([link(p,S.teams[S.me].a.includes(p)?'a':'b',S.teams[S.me][S.teams[S.me].a.includes(p)?'a':'b'].indexOf(p)),shown(p.base.ov)+'→'+shown(ov(p)),arrow(d),Object.keys(KEYS).filter(k=>p[k]&&p[k]!==p.base[k]).map(k=>KEYS[k]+arrow(p[k]-p.base[k])).join(' ')||'－'])))+'</section>'}
 const SC=[[0,20,'基本'],[1000,50,'標準'],[2000,75,'加強'],[3500,95,'頂級']];
@@ -166,7 +166,7 @@ function perfF(p){if(isP(p))return p.outs>=60?clamp15((3.6-p.r*27/p.outs)*.08):p
 const price=p=>market(p)*60;
 function market(p){const v=shown(ov(p));p.f??=Math.random();const b=v<70?Math.min(10,7+Math.max(0,v-55)*.2):v<80?10+35*((v-70)/10)**2.5:v<85?45+(v-80)*7:v<90?80+(v-85)*5:105+(v-90)*9;const c=(v<70?b:v<80?Math.max(9,b*(.6+p.f)):b*(1+p.f*.25))*ageF(p)*potF(p)*perfF(p);return Math.max(7,Math.round(v<70?Math.min(10,c):c))}
 const prem=(p,i)=>shown(ov(p))>=86?[1.2,1.2,1.1,1,1][cityOf(i)[2]-1]:1;
-const want=(p,y,fa,i=S.me)=>Math.max(7,Math.round(market(p)*(fa?(1+(y-1)*(old(p)?.08:.05))*prem(p,i):(1-off(p))*(old(p)?.85*(1+(y-1)*.08):1+(y-1)*.05))*benchF(p)));
+function want(p,y,fa,i=S.me){const v=Math.max(7,Math.round(market(p)*(fa?(1+(y-1)*(old(p)?.08:.05))*prem(p,i):(1-off(p))*(old(p)?.85*(1+(y-1)*.08):1+(y-1)*.05))*benchF(p))),c=opsCut(p);return !fa&&c<1&&p.sal?Math.max(7,Math.min(v,Math.round(p.sal*c))):v}
 const city=()=>CITY[S.meta?S.meta.cities[0]:'台北'];
 const mine=()=>all2(S.teams[S.me]);
 const payroll=()=>mine().reduce((a,p)=>a+(p.yrs>0?p.sal*12:0),0);
@@ -182,8 +182,8 @@ function doBuild(k){S.fin.build=(S.fin.build||0)+FAC[k].cost[lv(k)];S.fin[k]=lv(
 function downgrade(k){if(!(S.off||(!S.half&&!S.day))){msg='季中不能降級，休賽季再調整';draw();return}S.fin[k]=lv(k)-1;msg=FAC[k].n+'降一級，建設費不退';save();draw()}
 const facBox=()=>'<section><h2>球隊設施</h2>'+Object.entries(FAC).map(([k,F])=>{const n=lv(k);return `<div class="item"><b>${F.n}　${n}/3 級</b><br><small>${F.d}。目前保養費每年 ${money(F.keep[n])}</small><div class="row">${n<3?`<button onclick="build('${k}')">升級 ${money(F.cost[n])}（保養 ${F.keep[n+1]}/年）</button>`:''}${n?`<button onclick="downgrade('${k}')">降級</button>`:''}</div></div>`}).join('')+'</section>';
 const cityOf=i=>CITY[S.meta?.cities?.[i]??TEAMS[i].slice(0,2)]||CITY['台北'];
-function revenue(rank,w,i=S.me){const[,,m,l]=cityOf(i),prize=Math.round(10000*[1,.85,.72,.62,.55,.5][rank]),tv=8000,d=w-.5,perf=1+d*(d<0?2*(1-l*.16):2),n=stars$(i).length,h=homeStars(i).length,
-ticket=Math.round((2000+m*1500)*perf*(1+Math.min(.3,n*.03+h*.03))*(1+.25*(i===S.me?lv('st'):S.ai?.[i]?.st||0))),merch=Math.round((800+l*700)*(.7+m*.1)*(1+Math.min(.5,n*.05+h*.07)));return{prize,tv,ticket,merch,total:prize+tv+ticket+merch}}
+function revenue(rank,w,i=S.me){const[,,m,l]=cityOf(i),prize=Math.round(10000*[1,.85,.72,.62,.55,.5][rank]),tv=10000,d=w-.5,perf=1+d*(d<0?2*(1-l*.16):2),n=stars$(i).length,h=homeStars(i).length,
+ticket=Math.round(fanMul(i)*(2000+m*1500)*perf*(1+Math.min(.3,n*.03+h*.03))*(1+.25*(i===S.me?lv('st'):S.ai?.[i]?.st||0))),merch=Math.round(fanMul(i)*(800+l*700)*(.7+m*.1)*(1+Math.min(.5,n*.05+h*.07)));return{prize,tv,ticket,merch,total:prize+tv+ticket+merch}}
 function contract(p,yrs,sal){Object.assign(p,{yrs,sal,since:S.year})}
 function ensure(){let n=0;mine().forEach(p=>{if(p.yrs!==undefined)return;n++;const h=p.hist||[],own=r=>r[1].replace('二軍','')===TEAMS[S.me],ys=new Set(h.filter(own).map(r=>r[0]));contract(p,p.prot?3:1+R(3),p.prot?7:market(p));p.since=S.year-ys.size;p.home=!!p.prot||(h.length>0&&h.every(own)&&h[0][2]<=23)});
 if(!S.fin){S.fin={sc:1,spent:0,budget:0,last:null};S.fin.budget=Math.max(Math.round(revenue(2,.5).total*.8),payroll()+3000);n++}if(S.fin.v!==2){mine().forEach(p=>{if(!p.prot&&p.yrs!==undefined)p.sal=market(p)});S.fin.budget=Math.max(Math.round(revenue(2,.5).total*.8),payroll()+SC[S.fin.sc][0]+S.fin.spent+2000);S.fin.v=2;n++}S.scout=SC[S.fin.sc][1];everyone().forEach(p=>{if(p.plan){if(S.off)for(const k in p.plan){const d=p.plan[k];p[k]+=d-Math.trunc(d*(S.om||0)/5)}delete p.plan;n++}mark(p)});
@@ -195,7 +195,7 @@ S.teams.forEach((t,i)=>{if(i!==S.me&&!S.ai[i]){S.ai[i]={budget:Math.max(Math.rou
 if(!S.aiHome){S.aiHome=1;n++;S.teams.forEach((t,i)=>{if(i!==S.me)all2(t).forEach(p=>{const h=p.hist||[];p.home=!!p.prot||(h.length>0&&h.every(r=>r[1].replace('二軍','')===TEAMS[i]))})})}
 if(!S.aiSince){S.aiSince=1;n++;S.teams.forEach((t,i)=>{if(i!==S.me)all2(t).forEach(p=>{p.since=S.year-new Set((p.hist||[]).filter(r=>r[1].replace('二軍','')===TEAMS[i]).map(r=>r[0])).size})})}
 if(!S.farmFix){S.farmFix=1;n++;mine().forEach(p=>{if(p.age>24||ov(p)>=p.pot)return;const d=Math.min(p.pot-ov(p),Math.round(4.5*Math.min(1,farmUse(p)))-(ov(p)-p.base.ov));if(d>0)for(const k in KEYS)if(p[k])p[k]=Math.min(99,p[k]+d)})}if(n)save()}
-function closeBooks(){const r=year(S.me),v=revenue(order(year).indexOf(S.me),pct(r)),carry=avail();S.fin.carry=carry;S.fin.base=Math.round(v.total*.8);S.fin.last={...v,carry,year:2025+S.year};S.fin.budget=Math.round(v.total*.8)+carry;aiBooks();S.fin.spent=0;S.fin.sold=0;S.fin.build=0;S.teams.flatMap(all2).forEach(p=>{if(!(p.yrs>0))return;p.yrs--;if(p.yrs<=0&&p.next){Object.assign(p,p.next);delete p.next}})}
+function closeBooks(){const r=year(S.me),v=revenue(order(year).indexOf(S.me),pct(r)),carry=avail();S.fin.carry=carry;S.fin.base=Math.round(v.total*.8);S.fin.last={...v,carry,year:2025+S.year};S.fin.budget=Math.round(v.total*.8)+carry;aiBooks();seasonFans(r);payDeal();S.fin.spent=0;S.fin.sold=0;S.fin.build=0;S.teams.flatMap(all2).forEach(p=>{if(!(p.yrs>0))return;p.yrs--;if(p.yrs<=0&&p.next){Object.assign(p,p.next);delete p.next}})}
 const pending=()=>mine().filter(p=>p.yrs<=0&&!p.retire);
 let N;
 const tkKey=()=>S.year+(S.off?'o':''),strikes=p=>p.tkY===tkKey()?p.tk:0,ref=p=>{const k=S.teams[S.me].a.includes(p)?'a':'b';return `S.teams[S.me].${k}[${S.teams[S.me][k].indexOf(p)}]`};
@@ -215,15 +215,15 @@ function setScout(i){const f=S.fin;if(i<f.sc&&!(S.off||(!S.half&&!S.day)))msg='�
 const src=p=>{const k=S.teams[S.me].a.includes(p)?'a':'b';return link(p,k,S.teams[S.me][k].indexOf(p))};
 const locked=()=>S.off&&S.rw===null;
 const lastYear=()=>mine().filter(p=>p.yrs===1&&!p.next&&!p.retire&&p.rn!==S.year);
-const renewTable=(title,note,list,expired)=>`<details ${op[title]?'open':''} ontoggle="op['${title}']=this.open"><summary><b>${title}（${list.length} 人，點開查看）</b></summary><p><small>${note}</small></p>`+(list.length?table(['守位','球員','齡','總評','士氣','預期年薪（1 年）',''],list.map(p=>tr([tag(p),src(p),p.age,chip(ov(p)),moTxt(p),money(want(p,1)*12),`<button class="go" onclick="nego(${ref(p)})">談約</button>${expired?` <button onclick="letGo(${pending().indexOf(p)})">放棄</button>`:''}`]))):'<p><small>沒有。</small></p>')+'</details>';
+const renewTable=(title,note,list,expired)=>`<details ${op[title]?'open':''} ontoggle="op['${title}']=this.open"><summary><b>${title}（${list.length} 人，點開查看）</b></summary><p><small>${note}</small></p>`+(list.length?table(['守位','球員','齡','總評','OPS+','士氣','預期年薪（1 年）',''],list.map(p=>tr([tag(p),src(p),p.age,chip(ov(p)),p.opsp??'-',moTxt(p),money(want(p,1)*12),`<button class="go" onclick="nego(${ref(p)})">談約</button>${expired?` <button onclick="letGo(${pending().indexOf(p)})">放棄</button>`:''}`]))):'<p><small>沒有。</small></p>')+'</details>';
 const contractBox=()=>S.off&&(S.rw||pending().length)?`<section>${S.rw?`<h2>11 月續約期・第 ${S.rw.d}/7 天</h2>`:''}${renewTable('合約到期','沒續約就離隊，進 12 月自由市場。按「放棄」的人兩季內不能簽回。',pending(),true)}${pending().length?'<div class="row"><button onclick="renewAll()">照預期薪資全部續 1 年</button></div>':''}${S.rw?renewTable('合約剩一年','這 7 天沒簽，要等下個賽季開打才能再談。',lastYear(),false)+`<p><small>本期已續約、不在上列：${mine().filter(p=>p.rn===S.year&&p.yrs>0).map(p=>p.name+'（'+p.pos+'）').join('、')||'無'}</small></p>`:''}</section>`:'';
-function rwDay(){if(S.rw.d<7){S.rw.d++;msg='';save();draw();return}if(asking().length||offers().length){msg='先回覆退休請求和國外報價，才能結束續約期';draw();return}const t=S.teams[S.me],gone=pending();gone.forEach(p=>{t.a=t.a.filter(x=>x!==p);t.b=t.b.filter(x=>x!==p);if(sad(p))p.left=S.year;p.home=false;delete p.next;S.fa.push(p)});S.rw=null;offMonth();if(gone.length){msg='未續約離隊：'+gone.map(p=>p.name).join('、')+'。12 月自由球員談約期開始';draw()}}
+function rwDay(){if(evPending()){evShow();return}if(S.rw.d<7){S.rw.d++;msg='';save();draw();return}if(asking().length||offers().length){msg='先回覆退休請求和國外報價，才能結束續約期';draw();return}const t=S.teams[S.me],gone=pending();gone.forEach(p=>{t.a=t.a.filter(x=>x!==p);t.b=t.b.filter(x=>x!==p);if(sad(p))p.left=S.year;p.home=false;delete p.next;S.fa.push(p)});S.rw=null;offMonth();if(gone.length){msg='未續約離隊：'+gone.map(p=>p.name).join('、')+'。12 月自由球員談約期開始';draw()}}
 const big=n=>Math.abs(n)>=10000?(n/10000).toFixed(2)+' 億':money(n);
 const meter=(label,v,max,color,note='')=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span>${label}</span><b>${big(v)}</b></div><div style="height:8px;border-radius:4px;background:var(--line)"><div style="height:8px;border-radius:4px;width:${Math.max(0,Math.min(100,v/(max||1)*100))}%;background:${color}"></div></div>${note?`<small>${note}</small>`:''}</div>`;
 function finView(){const f=S.fin,l=f.last,[,,m,y]=city(),est=revenue(order(year).indexOf(S.me),pct(year(S.me))),a=avail(),top=Math.max(est.prize,est.tv,est.ticket,est.merch);
 return `<section style="text-align:center"><small>可用餘額（沒花完全部留到下季）</small><div style="font-size:30px;font-weight:800;color:${a<0?'#e0453a':'inherit'}">${big(a)}</div><small>本季總預算 ${big(f.budget)}</small></section>
 <section><h2>預算用到哪</h2>${meter('球員薪資',payroll(),f.budget,'#2b7fc9')}${meter('球探',SC[f.sc][0],f.budget,'#7a3b9a')}${meter('設施保養',upkeep(),f.budget,'#8a6d3b')}${meter('設施建設',f.build||0,f.budget,'#b05a2b')}${meter('違約金等',f.spent,f.budget,'#e06a00')}${meter('剩餘',a,f.budget,'#2e9e45')}${f.base!==undefined?`<p><small>預算來源：上季結餘 ${big(f.carry)}＋營收撥款 ${big(f.base)}${f.sold?'＋旅外補償金 '+big(f.sold):''}</small></p>`:''}</section>
-<section><h2>本季營收預估 ${big(est.total)}</h2>${meter('名次獎金',est.prize,top,'#b88a00','看全年名次')}${meter('轉播金',est.tv,top,'#626a75','六隊平分')}${meter('門票',est.ticket,top,'#0099b8',`市場 ${stars(m)} 為主，戰績和球星加成`)}${meter('周邊',est.merch,top,'#cf2e6e',`忠誠度 ${stars(y)} 為主，市場和球星加成`)}<p><small>能力值 90 以上球星 ${stars$().length} 人，自家培養球星 ${homeStars().length} 人（加成更多）。季末營收的 80% 撥入下季預算。</small></p></section>
+${fanBox()}${dealBox()}<section><h2>本季營收預估 ${big(est.total)}</h2>${meter('名次獎金',est.prize,top,'#b88a00','看全年名次')}${meter('轉播金',est.tv,top,'#626a75','每隊固定')}${meter('門票',est.ticket,top,'#0099b8',`市場 ${stars(m)} 為主，戰績和球星加成`)}${meter('周邊',est.merch,top,'#cf2e6e',`忠誠度 ${stars(y)} 為主，市場和球星加成`)}<p><small>能力值 90 以上球星 ${stars$().length} 人，自家培養球星 ${homeStars().length} 人（加成更多）。季末營收的 80% 撥入下季預算。</small></p></section>
 ${l?`<section><h2>${l.year} 年結算</h2>`+table(['來源','金額'],[['名次獎金',l.prize],['轉播金',l.tv],['門票',l.ticket],['周邊',l.merch],['總營收',l.total],['當季結餘',l.carry]].map(([n,v])=>tr([n,v===undefined?'－':big(v)])))+'</section>':''}
 ${aiBox()}${facBox()}<section><h2>球探預算</h2><p><small>花越多，潛力估計越準。</small></p><div class="row">${SC.map(([c,,n],i)=>`<button aria-pressed="${i===f.sc}" onclick="setScout(${i})">${n} ${c}</button>`).join('')}</div></section>
 <section><h2>球員合約</h2>`+table(['球員','總評','年薪（萬）','剩餘年','年資','續約'],mine().sort((a,b)=>b.sal-a.sal).map(p=>tr([src(p)+(p.home?' 🌱':''),chip(ov(p)),Math.round(p.sal*12),p.yrs,tenure(p),p.next?`已續 ${p.next.yrs} 年 ${Math.round(p.next.sal*12)} 萬`:p.yrs>0&&!locked()?`<button onclick="nego(${ref(p)})">談約</button>`:'－'])))+'</section>'}
@@ -242,14 +242,14 @@ const faWorth=p=>ov(p)+(p.age<=25?Math.max(0,p.pot-ov(p))*.5:0);
 function worst(t){const l=all2(t).filter(p=>!p.prot),P=l.filter(isP).length,C=l.filter(p=>p.pos==='捕手').length;return l.filter(p=>isP(p)?P>22:l.length-P>22&&(p.pos!=='捕手'||C>3)).sort((a,b)=>faWorth(a)-faWorth(b))[0]}
 function trimAI(t){let g=0;while(count(t)>60&&g++<30){const w=worst(t);if(!w)break;t.a=t.a.filter(x=>x!==w);t.b=t.b.filter(x=>x!==w);S.fa.push(w)}arrange(t)}
 function makeRoom(i,p,need){const t=S.teams[i];let g=0;while(aiRoom(i)-offered(i)<need&&g++<12){const w=all2(t).filter(x=>x.sal>15&&canDrop(t,x)&&faWorth(x)<faWorth(p)-3).sort((a,b)=>b.sal/Math.max(1,faWorth(b)-50)-a.sal/Math.max(1,faWorth(a)-50))[0];if(!w)break;drop(t,w)}return aiRoom(i)-offered(i)>=need}
-function aiOpen(){[...S.fa].sort(best).slice(0,30).forEach(p=>{const t=pickT(),y=old(p)?1:1+R(3),c=Math.round(want(p,y,true,t)*(1+Math.random()*.1));if(makeRoom(t,p,c*12))p.ai={t,y,c,d:0}})}
+function aiOpen(){[...S.fa].sort(best).slice(0,30).forEach(p=>{const t=pickT(p),y=old(p)?1:1+R(3),c=Math.round(want(p,y,true,t)*(1+Math.random()*.1)*eager(t,p));if(makeRoom(t,p,c*12))p.ai={t,y,c,d:0}})}
 function toAI(p){S.fa.splice(S.fa.indexOf(p),1);const t=p.ai.t;S.fw.got[t]=(S.fw.got[t]||0)+1;p.home=false;p.since=S.year;p.sal=p.ai.c||market(p);p.yrs=p.ai.y||1;delete p.next;delete p.bid;delete p.ai;S.teams[t].b.push(zero(p));trimAI(S.teams[t])}
-function faDay(){const f=S.fw,last=f.d>=14,news=[],top=[...S.fa].sort(best).slice(0,30);
+function faDay(){if(evPending()){evShow();return}const f=S.fw,last=f.d>=14,news=[],top=[...S.fa].sort(best).slice(0,30);
 S.fa.slice().forEach(p=>{if(!p.bid&&!p.ai)return;const mineS=p.bid?score(p,p.bid):0,aiS=p.ai?score(p,p.ai):0,sc=Math.max(mineS,aiS),fresh=p.ai&&p.ai.d===f.d&&p.bid&&!last;
 if(fresh||!(last?sc>=.9:sc>=1.25||Math.random()<(sc>=1?.3:sc>=.95?.12:0)))return;
 if(p.bid&&mineS>=aiS){if(p.bid.c*12<=avail()){S.fa.splice(S.fa.indexOf(p),1);contract(p,p.bid.y,p.bid.c);p.mo=75;p.streak=0;p.home=false;delete p.next;delete p.bid;delete p.ai;S.teams[S.me].b.push(zero(p));news.push(p.name+' 加入你的球隊')}else delete p.bid}else{news.push(p.name+' 簽給'+TEAMS[p.ai.t]);toAI(p)}});
-if(last){top.forEach(p=>{if(S.fa.includes(p)&&!p.bid&&Math.random()<.6){const t=pickT();const T=S.teams[t],w=count(T)>=60&&worst(T);if((f.got[t]||0)<5&&!(w&&faWorth(p)<=faWorth(w)+2)){const c=market(p);if(c*12<=aiRoom(t)){p.ai={t,y:1,c};toAI(p)}}}});S.fa.forEach(p=>{delete p.bid;delete p.ai});S.fw=null;S.om=2;msg='談約期結束，開季前不能再簽自由球員。'+news.join('、')}
-else{f.d++;top.concat(S.fa.filter(p=>p.bid&&!top.includes(p))).forEach(p=>{if(!S.fa.includes(p)||Math.random()>=(shown(ov(p))>=86?.6:p.bid?.25:.1))return;const t=pickT();if((f.got[t]||0)>=8)return;const T=S.teams[t],w=count(T)>=60&&worst(T);if(w&&faWorth(p)<=faWorth(w)+2)return;const y=old(p)?1+R(2):1+R(3),c=Math.round(want(p,y,true,t)*(.92+Math.random()*.25+(cityOf(t)[2]-3)*.03));if(c*12>aiRoom(t)-offered(t))return;if(!p.ai||c/want(p,y,true,t)>score(p,p.ai))p.ai={t,y,c,d:f.d}});msg=news.join('、')}
+if(last){top.forEach(p=>{if(S.fa.includes(p)&&!p.bid&&Math.random()<.6){const t=pickT(p);const T=S.teams[t],w=count(T)>=60&&worst(T);if((f.got[t]||0)<5&&!(w&&faWorth(p)<=faWorth(w)+2)){const c=market(p);if(c*12<=aiRoom(t)){p.ai={t,y:1,c};toAI(p)}}}});S.fa.forEach(p=>{delete p.bid;delete p.ai});S.fw=null;S.om=2;msg='談約期結束，開季前不能再簽自由球員。'+news.join('、')}
+else{f.d++;top.concat(S.fa.filter(p=>p.bid&&!top.includes(p))).forEach(p=>{if(!S.fa.includes(p)||Math.random()>=(shown(ov(p))>=86?.6:p.bid?.25:.1))return;const t=pickT(p);if((f.got[t]||0)>=8)return;const T=S.teams[t],w=count(T)>=60&&worst(T);if(w&&faWorth(p)<=faWorth(w)+2)return;const y=old(p)?1+R(2):1+R(3),c=Math.round(want(p,y,true,t)*(.92+Math.random()*.25+(cityOf(t)[2]-3)*.03)*eager(t,p));if(c*12>(aiRoom(t)-offered(t))*SPEND[plan(t)])return;if(!p.ai||c/want(p,y,true,t)>score(p,p.ai))p.ai={t,y,c,d:f.d}});msg=news.join('、')}
 save();draw();if(S.fw&&rivals().length)dialog('<h2>電腦出價比你高，要跟進嗎？</h2>'+rivalRows(rivals()))}
 const mo=p=>Math.round(p.mo??75),sad=p=>mo(p)<60,moTxt=p=>sad(p)?`<b style="color:#e0453a">${mo(p)}</b>`:mo(p);
 function mood(p,frac){if(p.inj)return;frac=Math.max(.1,frac-(p.miss||0)/120);const v=shown(ov(p)),need=v<70?0:v<75?.15:v<80?.3:v<85?.5:.65;let use=(isP(p)?Math.max(p.outs/450,p.g/55):(p.ab+p.bb)/450)/frac;if(v<75)use=Math.max(use,(p.fg||0)/(frac*60));let m=p.mo??75;
@@ -281,13 +281,14 @@ function ageFit(list,p){const i=S.teams.findIndex(t=>t.a.includes(list[0])||t.b.
 const tradeVal=(list,p,out)=>{const v=fitNeed(list,p)*ageFit(list,p);return price(p)*(out?Math.max(1,v):Math.min(T.ask?1.4:9,v))*(p.inj?.75:1)};
 const packSum=a=>a.sort((x,y)=>y-x).reduce((s,v,i)=>s+v*[1,.85,.7][i],0);
 const needs=i=>{const l=all2(S.teams[i]),G={};l.forEach(p=>(G[grp(p)]=G[grp(p)]||[]).push(ov(p)));return Object.entries(G).map(([g,v])=>{const n=g===RN.SP?5:g===RN.RP?4:1;return [g,v.sort((a,b)=>b-a).slice(0,n).reduce((a,b)=>a+b,0)/n]}).sort((a,b)=>a[1]-b[1]).slice(0,3).map(x=>x[0]).join('、')};
-const rosterOK=l=>{const P=l.filter(isP).length;return l.filter(p=>!p.prot).length<=60&&P>=22&&l.length-P>=22&&l.filter(p=>p.pos==='捕手').length>=3};
+const rosterOK=l=>{const P=l.filter(isP).length;return (S.off||l.filter(p=>!p.prot).length<=60)&&P>=22&&l.length-P>=22&&l.filter(p=>p.pos==='捕手').length>=3};
 function setCash(k,v){T[k]=Math.max(0,Math.round(+v)||0);T[k==='pay'?'ask':'pay']=0;draw()}
 function tradeCheck(){const g=[...T.give],r=[...T.get],me=S.teams[S.me],o=all2(S.teams[T.t]),pay=T.pay||0,ask=T.ask||0;
 if(!(g.length&&(r.length||ask))&&!(r.length&&pay))return '請選球員；單方面買賣要填現金金額';
+if(ask&&!r.length&&ask>packSum(g.map(price))*.85)return '對方：「這個價錢我們不買。」';
 const ds=(r.reduce((a,p)=>a+p.sal,0)-g.reduce((a,p)=>a+p.sal,0))*12;
 if(ds+pay-ask>Math.max(0,avail()))return '預算不足（含現金和薪水）';
-if(count(me)-g.length+r.length>60)return '你的球隊會超過 60 人';
+if(!S.off&&count(me)-g.length+r.length>60)return '你的球隊會超過 60 人';
 if(!rosterOK(o.filter(p=>!T.get.has(p)).concat(g)))return '對方的陣容排不下這筆交易';
 if(ask-ds-pay>Math.max(0,aiRoom(T.t)))return '對方：「預算吃不下。」';
 const gain=packSum(g.map(p=>tradeVal(o,p)))+pay*.8,loss=packSum(r.map(p=>tradeVal(o,p,1)))+ask*1.25,q=gain/loss;
@@ -295,7 +296,7 @@ return q>=.98?'':q>=.88?'對方：「很接近了，再加一點。」':`對方�
 function propose(){const e=tradeCheck();if(e){msg=e;draw();return}dialog(`<h2>${TEAMS[T.t]}同意交易</h2><p>送出：${[...T.give].map(p=>p.name).join('、')||'—'}${T.pay?'＋現金 '+big(T.pay):''}<br>換回：${[...T.get].map(p=>p.name).join('、')||'—'}${T.ask?'＋現金 '+big(T.ask):''}</p><div class="row"><button class="go" onclick="doTrade()">確定交易</button></div>`)}
 function transfer(a,b,l){for(const k of ['a','b'])a[k]=a[k].filter(p=>!l.includes(p));l.forEach(p=>{for(const k of ['sit','offer','rn','role','fr'])delete p[k];p.home=false;p.since=S.year;p.mo=75;p.streak=0;b.b.push(p)})}
 function doTrade(){document.getElementById('card').close();if(tradeCheck())return;const me=S.teams[S.me],o=S.teams[T.t],g=[...T.give],r=[...T.get],c=(T.pay||0)-(T.ask||0);
-transfer(me,o,g);transfer(o,me,r);S.fin.budget-=c;S.ai[T.t].budget+=c;arrange(o);tradeTeam(T.t);msg='交易完成';save();draw()}
+transfer(me,o,g);transfer(o,me,r);INQ=null;S.fin.budget-=c;S.ai[T.t].budget+=c;arrange(o);tradeTeam(T.t);msg='交易完成';save();draw()}
 function cpuTrade(){const ids=S.teams.map((t,i)=>i).filter(i=>i!==S.me).sort(()=>Math.random()-.5),[i,j]=ids,A=all2(S.teams[i]),B=all2(S.teams[j]),ok=p=>p.since!==S.year&&!p.prot;
 for(let n=0;n<80;n++){const x=tradable(i).filter(ok),y=tradable(j).filter(ok),a=x[Math.random()*x.length|0],b=y[Math.random()*y.length|0];if(!a||!b)return;const q=price(a)/price(b);
 if(q<.75||q>1.33||grp(a)===grp(b)||tradeVal(B,a)<tradeVal(B,b,1)||tradeVal(A,b)<tradeVal(A,a,1)||!rosterOK(A.filter(p=>p!==a).concat(b))||!rosterOK(B.filter(p=>p!==b).concat(a)))continue;
@@ -303,18 +304,18 @@ transfer(S.teams[i],S.teams[j],[a]);transfer(S.teams[j],S.teams[i],[b]);arrange(
 post('電腦交易：'+TEAMS[i]+'、'+TEAMS[j],`<p>${TEAMS[i]}送出 ${a.name}（${grp(a)}）<br>${TEAMS[j]}送出 ${b.name}（${grp(b)}）</p>`);return}}
 function assignFarm(t){const P=t.b.filter(isP).sort((a,b)=>ov(b)-ov(a)),sp=P.filter(p=>ptype(p)==='SP').slice(0,t.rot||5),cl=P.filter(p=>ptype(p)==='CL').sort((a,b)=>b.stf-a.stf)[0];P.forEach(p=>p.fr=sp.includes(p)?'SP':p===cl?'CL':'RP')}
 function fillFarm(t){const P=t.b.filter(isP);let n=P.filter(p=>p.fr==='SP').length,c=P.some(p=>p.fr==='CL');P.filter(p=>!p.fr).sort((a,b)=>ov(b)-ov(a)).forEach(p=>{const x=ptype(p);if(x==='SP'&&n<(t.rot||5)){p.fr='SP';n++}else if(x==='CL'&&!c){p.fr='CL';c=true}else p.fr='RP'})}
-function tradeView(){const col=(side,i)=>table(['選','球員','齡','總評','身價','合約'],tradable(i).map((p,n)=>tr([`<button aria-pressed="${T[side].has(p)}" onclick="tradePick('${side}',${n})">${T[side].has(p)?'✓':'＋'}</button>`,link(p,'o'+i,all2(S.teams[i]).indexOf(p)),p.age,chip(ov(p)),big(price(p)),`年薪 ${money(p.sal*12)}／${p.yrs} 年`])));
-return `<section><h2>交易</h2><p><small>對方可用餘額 ${big(aiRoom(T.t))}</small></p><div class="row">${TEAMS.map((n,i)=>i===S.me?'':`<button aria-pressed="${i===T.t}" onclick="tradeTeam(${i})">${n}</button>`).join('')}</div><p>送出 ${[...T.give].map(p=>p.name).join('、')||'—'}（${big([...T.give].reduce((a,p)=>a+price(p),0))}）<br>換回 ${[...T.get].map(p=>p.name).join('、')||'—'}（${big([...T.get].reduce((a,p)=>a+price(p),0))}）</p><p>我付現金（萬） <input type="number" inputmode="numeric" min="0" style="width:110px" value="${T.pay||''}" onchange="setCash('pay',this.value)"><br>向對方收現金（萬） <input type="number" inputmode="numeric" min="0" style="width:110px" value="${T.ask||''}" onchange="setCash('ask',this.value)"></p><p><small>對方方針：${PLAN[plan(T.t)]}・弱項：${needs(T.t)}</small></p><div class="row"><button class="go" onclick="propose()">提出交易</button></div><p><small>每邊最多 3 人。對方會看自己缺不缺這個位置。可以只用現金買人或賣人。保護中的新秀不能交易。</small></p></section><section>${sel2(tv,[['give','我的球員'],['get','對方球員（'+TEAMS[T.t]+'）']],'tv=this.value')}${col(tv,tv==='give'?S.me:T.t)}</section>`}
+function tradeView(){const col=(side,i)=>table(['選','守位','球員','齡','總評','身價','合約'],tradable(i).map((p,n)=>[p,n]).filter(([p])=>TF==='全部'||grp(p)===TF).map(([p,n])=>tr([`<button aria-pressed="${T[side].has(p)}" onclick="tradePick('${side}',${n})">${T[side].has(p)?'✓':'＋'}</button>`,tag(p),link(p,'o'+i,all2(S.teams[i]).indexOf(p)),p.age,chip(ov(p)),big(price(p)),`年薪 ${money(p.sal*12)}／${p.yrs} 年`])));
+return `<section><h2>交易</h2><p><small>對方可用餘額 ${big(aiRoom(T.t))}</small></p><div class="row">${TEAMS.map((n,i)=>i===S.me?'':`<button aria-pressed="${i===T.t}" onclick="tradeTeam(${i})">${n}</button>`).join('')}</div><p>送出 ${[...T.give].map(p=>p.name).join('、')||'—'}（${big([...T.give].reduce((a,p)=>a+price(p),0))}）<br>換回 ${[...T.get].map(p=>p.name).join('、')||'—'}（${big([...T.get].reduce((a,p)=>a+price(p),0))}）</p><p>我付現金（萬） <input type="number" inputmode="numeric" min="0" style="width:110px" value="${T.pay||''}" onchange="setCash('pay',this.value)"><br>向對方收現金（萬） <input type="number" inputmode="numeric" min="0" style="width:110px" value="${T.ask||''}" onchange="setCash('ask',this.value)"></p><p><small>對方方針：${PLAN[plan(T.t)]}・弱項：${needs(T.t)}</small></p><div class="row"><button class="go" onclick="propose()">提出交易</button><button onclick="askPrice()">向各隊問價</button></div>${inqBox()}<p><small>每邊最多 3 人。對方會看自己缺不缺這個位置。可以只用現金買人或賣人。保護中的新秀不能交易。</small></p></section><section>${sel2(tv,[['give','我的球員'],['get','對方球員（'+TEAMS[T.t]+'）']],'tv=this.value')}${sel2(TF,['全部','捕手','一壘手','二壘手','三壘手','游擊手','左外野','中外野','右外野','指定打擊','先發','中繼','終結'].map(x=>[x,'位置：'+x]),'TF=this.value')}${col(tv,tv==='give'?S.me:T.t)}</section>`}
 const aiPay=i=>all2(S.teams[i]).reduce((a,p)=>a+(p.yrs>0?p.sal*12:0),0);
 const aiLv=(i,k)=>S.ai?.[i]?.[k]||0,aiUp=i=>FAC.st.keep[aiLv(i,'st')]+FAC.fm.keep[aiLv(i,'fm')];
 const aiRoom=i=>S.ai[i].budget-aiPay(i)-1000-aiUp(i)-(S.ai[i].build||0);
-function pickT(){const w=S.teams.map((t,i)=>i===S.me?0:Math.max(1,aiRoom(i)-offered(i))*cityOf(i)[2]**2);let x=Math.random()*w.reduce((a,b)=>a+b,0);const k=w.findIndex(v=>(x-=v)<0);return k<0?(S.me?0:1):k}
+function pickT(p){const w=S.teams.map((t,i)=>i===S.me?0:Math.max(1,aiRoom(i)-offered(i))*cityOf(i)[2]**2*(p?appeal(i,p):1));let x=Math.random()*w.reduce((a,b)=>a+b,0);const k=w.findIndex(v=>(x-=v)<0);return k<0?(S.me?0:1):k}
 function aiBuild(i){const a=S.ai[i];if(aiRoom(i)<0){const k=aiLv(i,'st')?'st':'fm';if(a[k])a[k]--;return}for(const k of cityOf(i)[2]>=3?['st','fm']:['fm','st']){const n=aiLv(i,k);if(n<3&&aiRoom(i)>FAC[k].cost[n]+FAC[k].keep[n+1]+4000){a.build=(a.build||0)+FAC[k].cost[n];a[k]=n+1;return}}}
 const offered=i=>S.fa.reduce((a,p)=>a+(p.ai&&p.ai.t===i&&p.ai.c?p.ai.c*12:0),0);
 const canDrop=(t,p)=>{const l=all2(t).filter(x=>!x.prot),P=l.filter(isP).length;return !p.prot&&(isP(p)?P>22:l.length-P>22&&(p.pos!=='捕手'||l.filter(x=>x.pos==='捕手').length>3))};
 const drop=(t,p)=>{t.a=t.a.filter(x=>x!==p);t.b=t.b.filter(x=>x!==p);delete p.next;S.fa.push(p)};
 function aiBooks(){S.teams.forEach((t,i)=>{if(i===S.me)return;const r=year(i),v=revenue(order(year).indexOf(i),pct(r),i),carry=S.ai[i]?Math.max(0,aiRoom(i)):0;S.ai[i]={...S.ai[i],budget:Math.round(v.total*.8)+carry,rev:v.total,build:0}})}
-function aiSettle(){S.teams.forEach((t,i)=>{if(i===S.me)return;const due=all2(t).filter(p=>!(p.yrs>0)).sort((a,b)=>faWorth(b)-faWorth(a));due.forEach(p=>{const y=old(p)?1+R(2):1+R(3),c=p.prot?7:want(p,y,false,i);if(c*12<=aiRoom(i)||!canDrop(t,p)){p.sal=c;p.yrs=y}else drop(t,p)});
+function aiSettle(){S.teams.forEach((t,i)=>{if(i===S.me)return;const due=all2(t).filter(p=>!(p.yrs>0)).sort((a,b)=>faWorth(b)-faWorth(a));due.forEach(p=>{const y=aiYears(i,p),c=p.prot?7:want(p,y,false,i);if((c*12<=aiRoom(i)&&aiKeep(i,p))||!canDrop(t,p)){p.sal=c;p.yrs=y}else drop(t,p)});
 let g=0;while(aiRoom(i)<0&&g++<60){const w=all2(t).filter(p=>p.sal>15&&!p.prot).sort((a,b)=>b.sal/Math.max(1,faWorth(b)-50)-a.sal/Math.max(1,faWorth(a)-50))[0];if(!w)break;const thin=!canDrop(t,w);drop(t,w);if(thin){const c=S.fa.filter(p=>p!==w&&isP(p)===isP(w)&&(w.pos!=='捕手'||p.pos==='捕手')).sort(best).pop();if(c){S.fa.splice(S.fa.indexOf(c),1);c.sal=7;c.yrs=1;t.b.push(zero(c))}}}aiBuild(i);arrange(t)})}
 const aiBox=()=>'<section><h2>各隊財務</h2>'+table(['球隊','預算','年薪總額','餘額'],TEAMS.map((n,i)=>tr(i===S.me?[n+'（你）',big(S.fin.budget),big(payroll()),big(avail())]:[n,big(S.ai[i].budget),big(aiPay(i)),big(aiRoom(i))])))+'</section>';
 function toggleFocus(i){const t=S.teams[S.me],p=t.b[i];if(!p.focus&&t.b.filter(x=>x.focus).length>=6){alertCard('球隊重點最多 6 人，請先取消一位。');return}p.focus=!p.focus;save();draw();show('b',i)}
@@ -325,7 +326,7 @@ function pairs(d){const r=d%5,a=[0,1,2,3,4,5],o=[a[0],...a.slice(1).map((_,i)=>a
 const pen=p=>Math.max(0,70-p.en)*.35-(S.po&&p.trait==='大賽型'?6:0);
 const autoFor=t=>t!==S.teams[S.me]||S.autoRest!==false;
 const healthy=(t,pit,need)=>{const f=l=>l.filter(p=>isP(p)===pit&&!p.inj),a=f(t.a);let r=a.filter(p=>!p.sit);if(r.length<need)r=r.concat(a.filter(p=>p.sit),f(t.b).sort(best).slice(0,need-a.length>0?need-a.length:0));return r.length<need?t.a.filter(p=>isP(p)===pit):r};
-const lineup=t=>{const a=t.a.filter(p=>!isP(p)&&!p.inj),B=a.length<9?a.concat(t.b.filter(p=>!isP(p)&&!p.inj).sort(best).slice(0,9-a.length)):a;if(B.length<9)B.push(...t.a.filter(p=>!isP(p)&&p.inj).slice(0,9-B.length));const L=B.slice(0,9),bench=B.slice(9);L.forEach((p,i)=>{if(p.sit||(autoFor(t)&&p.en<60)){bench.sort((x,y)=>!!x.sit-!!y.sit||y.en-x.en);const q=bench[0];if(q&&!q.sit&&(p.sit||q.en>p.en)){L[i]=q;bench[0]=p}}});return L};
+const lineup=t=>{const a=t.a.filter(p=>!isP(p)&&!p.inj),B=a.length<9?a.concat(t.b.filter(p=>!isP(p)&&!p.inj).sort(best).slice(0,9-a.length)):a;if(B.length<9)B.push(...t.a.filter(p=>!isP(p)&&p.inj).slice(0,9-B.length));const L=B.slice(0,9),bench=B.slice(9);L.forEach((p,i)=>{if(p.sit||(autoFor(t)&&p.en<60)){bench.sort((x,y)=>!!x.sit-!!y.sit||y.en-x.en);const q=bench[0];if(q&&!q.sit&&(p.sit||q.en>p.en)){L[i]=q;bench[0]=p}}});return t===S.teams[S.me]?L:cpuOrder(L)};
 function hurt(p,mineP,farmP){let r=farmP?.0022:.0042;r*=p.en<40?3:p.en<60?2:1;if(p.age>=33)r*=1.5;if(p.trait==='鐵人')r*=.5;if(isP(p))r*=1.2;if(Math.random()>=r)return;
 const x=Math.random(),lvl=x<.7?0:x<.95?1:2,any=l=>l[R(l.length)];let d=lvl===0?3+R(8):lvl===1?15+R(26):80+R(71);if(mineP)d=Math.ceil(d*(1-.1*lv('fm')));
 p.inj={d,lvl,n:any(isP(p)?[['手指起水泡','背部緊繃','小腿抽筋'],['手肘發炎','肩膀發炎','側腹拉傷'],['手肘韌帶斷裂','肩關節唇撕裂']][lvl]:[['腳踝扭傷','手腕挫傷','背部緊繃'],['大腿拉傷','側腹拉傷','手指骨折'],['前十字韌帶斷裂','阿基里斯腱斷裂']][lvl])};
@@ -340,14 +341,16 @@ const cl=d.rp.find(x=>x.role==='CL'&&!d.seen.has(x)&&x.en>=60),save=n>=9&&lead>=
 let out;if(save&&cl&&fresh_&&!(sp&&d.pc<90&&d.ra<=1))return cl;
 if(sp){const lim=80+p.sta*.3;out=d.pc>=lim||d.ra>=6||(d.ra>=4&&n>=5&&risp)||(n>=7&&risp&&d.pc>=lim*.85)}
 else{const long=d.long===p,max=long?9:p.role==='CL'?3:6;out=(!outs&&d.po>0&&(d.po>=max||d.pc>=(long?45:22)))||d.pc>=(long?60:35)||d.ra>=3||(d.ra>=2&&risp)}
+if(d.cpu&&sp&&!out&&n>=7&&Math.abs(lead)<=2&&risp&&d.pc>=(80+p.sta*.3)*.75)out=true;
 if(!out)return p;
+if(d.cpu){const c=cpuRelief(d,n,lead);if(c){if(n<=5)d.long=c;return c}}
 let l=d.rp.filter(x=>!d.seen.has(x));if(!l.length)return p;const ok=l.filter(x=>x.en>=60);l=ok.length?ok:[l.sort((a,b)=>b.en-a.en)[0]];
 const notCL=l.filter(x=>x.role!=='CL');if(notCL.length&&!(n>=9&&lead>=0))l=notCL;
 if(n<=5){const x=l.sort((a,b)=>b.sta-a.sta)[0];d.long=x;return x}
 const q=l.map(x=>[x,x.stf+x.ctl+Math.random()*14]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
 return Math.abs(lead)<=3?q[0]:q[q.length-1-R(Math.ceil(q.length/2))]}
 function play(a,h,stat){
-const side=[a,h].map(i=>{const t=S.teams[i],ps=(roles(t),healthy(t,true,6)),st=ps.filter(p=>p.role==='SP'),ss=st.length?st:ps,first=t.next++%ss.length,turn=ss.map((p,k)=>ss[(first+k)%ss.length]),sp=(autoFor(t)?turn.find(p=>p.en>=60):turn[0])||[...ss].sort((a,b)=>b.en-a.en)[0],bp=ps.filter(p=>p.role!=='SP'&&p!==sp).sort((a,b)=>(b.role==='CL')-(a.role==='CL'));return{bats:lineup(t),df:teamDef(lineup(t)),rp:bp.length?bp:ps.filter(p=>p!==sp),sp,p:sp,pc:0,po:0,ra:0,at:0,runs:0,inn:[]}});
+const side=[a,h].map(i=>{const t=S.teams[i],ps=(roles(t),healthy(t,true,6)),st=ps.filter(p=>p.role==='SP'),ss=st.length?st:ps,first=t.next++%ss.length,turn=ss.map((p,k)=>ss[(first+k)%ss.length]),sp=(autoFor(t)?turn.find(p=>p.en>=60):turn[0])||[...ss].sort((a,b)=>b.en-a.en)[0],bp=ps.filter(p=>p.role!=='SP'&&p!==sp).sort((a,b)=>(b.role==='CL')-(a.role==='CL'));return{cpu:i!==S.me,bats:lineup(t),df:teamDef(lineup(t)),rp:bp.length?bp:ps.filter(p=>p!==sp),sp,p:sp,pc:0,po:0,ra:0,at:0,runs:0,inn:[]}});
 let winP,loseP;if(stat)side.forEach(x=>{x.bats.slice(0,9).forEach(p=>{p.g++;p.today=1});x.sp.today=2;x.sp.g++;x.sp.gs++;x.seen=new Set([x.sp])});
 side.forEach(x=>x.seen=x.seen||new Set([x.sp]));const own=new Map();
 for(let n=1;n<=(S.po?99:12);n++){for(let s=0;s<2;s++){
@@ -377,9 +380,9 @@ function playDay(){if(S.half>1)return;S.log=[];const b4=new Map(S.teams[S.me].a.
 for(const [a,h] of pairs(S.day)){const g=boxPlay(a,h,true),r=S.rec[S.half];
 if(g.w<0){r[a].t++;r[h].t++}else{const [W,L]=g.w?[h,a]:[a,h];r[W].w++;r[L].l++}S.log.push(g)}
 b4.forEach((v,p)=>{const d=(isP(p)?p.outs:p.ab+p.bb)-v;if(d>0&&mo(p)<75){p.got=1;p.mp=(p.mp||0)+d;while(p.mp>=15){p.mp-=15;p.mo=mo(p)+1}}});farm();rest();if(S.day%20===19)develop();if(++S.day===60){fresh();S.champ.push(order(i=>S.rec[S.half][i])[0]);S.half++;S.day=0}}
-function sim(n){if(n===1&&tab!=='首頁')tab='戰績';if(msg=problem()){draw();return}const h=S.half,month=()=>date().split('月')[0],m=month();delete S.alert;if(n)while(n--&&S.half===h&&!S.alert)day();else while(S.half===h&&month()===m&&!S.alert)day();save();draw();if(S.alert){dialog('<h2>傷兵消息</h2>'+S.alert.map(x=>`<p>${x}</p>`).join('')+'<p><small>模擬已暫停，需要的話先調整陣容。</small></p>');delete S.alert}}
+function sim(n){if(evPending()){evShow();return}if(n===1&&tab!=='首頁')tab='戰績';if(msg=problem()){draw();return}const h=S.half,month=()=>date().split('月')[0],m=month();delete S.alert;if(n)while(n--&&S.half===h&&!S.alert&&!evPending())day();else while(S.half===h&&month()===m&&!S.alert&&!evPending())day();save();draw();if(S.alert){dialog('<h2>傷兵消息</h2>'+S.alert.map(x=>`<p>${x}</p>`).join('')+'<p><small>模擬已暫停，需要的話先調整陣容。</small></p>');delete S.alert}else if(evPending())evShow()}
 function addSeries(a,b,need,bonus,label){S.post.push({a,b,need,bonus,label,x:bonus,y:0,g:0,s:[]})}
-function playoffs(){if(msg=problem()){draw();return}fresh();
+function playoffs(){if(evPending()){evShow();return}if(msg=problem()){draw();return}fresh();
 if(!S.post){S.post=[];const [c1,c2]=S.champ,o=order(year);if(c1===c2){const [p,q]=o.filter(i=>i!==c1);S.po={fin:c1,fb:1};addSeries(p,q,3,0,'季後挑戰賽（五戰三勝）')}else{const [top,oth]=o.indexOf(c1)<o.indexOf(c2)?[c1,c2]:[c2,c1];S.po={fin:top,fb:0};addSeries(oth,o.find(i=>i!==c1&&i!==c2),3,1,'季後挑戰賽（五戰三勝）')}}
 const x=S.post[S.post.length-1],aHome=[0,1,5,6].includes(x.g++),r=aHome?boxPlay(x.b,x.a,false):boxPlay(x.a,x.b,false);if(r.w>=0)(r.w===1)===aHome?x.x++:x.y++;x.s.push(`G${x.g} ${TEAMS[r.a]} ${r.as}：${r.hs} ${TEAMS[r.h]}`);S.log=[r];
 if(x.x>=x.need||x.y>=x.need){const w=x.x>x.y?x.a:x.b;if(S.post.length===1)addSeries(S.po.fin,w,4,S.po.fb,'台灣大賽（七戰四勝）');else{S.winner=w;S.po=null}}if(tab!=='首頁')tab='戰績';save();draw()}
@@ -426,7 +429,7 @@ function doAct(act,k,i){document.getElementById('card').close();const p=S.teams[
 function dialog(h){const el=document.getElementById('card');el.innerHTML=h+'<form method="dialog"><button>取消</button></form>';if(!el.open)el.showModal()}
 const rookie=()=>{const p=vet();p.age=18+R(5);for(const k of ['con','pow','eye','stf','ctl','spd','def'])if(p[k])p[k]=Math.max(20,p[k]-8);p.pot=Math.min(95,ov(p)+3+R(20));return p};
 function take(ti,p,y=3){p.dr=`${2025+S.year} 季中選秀 第 ${Math.floor(S.draft.turn/6)+1} 輪・總順位 ${S.draft.turn+1}`;p.home=true;p.since=S.year;p.prot=true;if(ti===S.me){contract(p,y,7);p.mo=75;p.home=true;S.fin.spent-=84}S.teams[ti].b.push(zero(p));S.draft.news.push(`${TEAMS[ti]}選 ${p.name}`);S.draft.turn++}
-function cpu(){const d=S.draft;while(d.turn<30&&d.order[d.turn%6]!==S.me){const v=new Map(d.pool.map(p=>[p,p.pot+ov(p)+(Math.random()*2-1)*scoutW()]));d.pool.sort((a,b)=>v.get(b)-v.get(a));take(d.order[d.turn%6],d.pool.shift())}if(d.turn>=30){S.draft=null;S.drafted=true;tab='二軍';msg='選秀結束，新秀已進入二軍（本季受保護）'}save()}
+function cpu(){const d=S.draft;while(d.turn<30&&d.order[d.turn%6]!==S.me){const v=new Map(d.pool.map(p=>[p,aiDraft(d.order[d.turn%6],p)+(Math.random()*2-1)*scoutW()]));d.pool.sort((a,b)=>v.get(b)-v.get(a));take(d.order[d.turn%6],d.pool.shift())}if(d.turn>=30){S.draft=null;S.drafted=true;tab='二軍';msg='選秀結束，新秀已進入二軍（本季受保護）'}save()}
 function draftOffer(i){const p=S.draft.pool[i];dialog(`<h2>確定要選 ${p.name} 嗎？</h2><p>直接簽 2 年，年薪 ${money(84)}。</p><div class="row"><button class="go" onclick="draftPick(${i})">確定選他</button></div>`)}
 function draftPick(i){document.getElementById('card').close();take(S.me,S.draft.pool.splice(i,1)[0],2);cpu();draw()}
 function record(p,team){if(p.farm&&p.farm.g)row(p,p.farm,team+'二軍');if(p.g)row(p,p,team)}
@@ -439,15 +442,15 @@ function develop(){const done_=(S.half*60+S.day+1)/120,F=new Map(S.teams.flatMap
 let n=a<=24?(low?e*(p.pot-ov(p)>=10?5.4:4.5):0):a<=28?(low?e:0):a<=31?0:a<=35?-2:-4.5;if(p.trait==='不老松'&&n<0)n/=2;if(p.trait==='苦練型'&&a<=28)n+=e;if(horse)n+=5;if(n>0&&a<=24)n*=1+.2*(F.get(p)||0);if(n>0){const v=shown(ov(p));n*=v>=90?.2:v>=85?.45:1}
 for(const k in KEYS){if(!p[k])continue;const v=n/6*(.4+Math.random()*1.2);let d=Math.floor(v)+(Math.random()<v-Math.floor(v)?1:0);if(d>0&&ov(p)-p.base.ov>=10)d=0;p[k]=Math.max(20,Math.min(99,p[k]+d))}if(horse)p.pot=Math.max(p.pot,ov(p))});mine().forEach(p=>mood(p,done_))}
 function grow(p){p.age++;p.prot=false}
-function offseason(){fix();msg='';everyone().forEach(p=>p.bench=p.age>=29?Math.max(0,.5-(isP(p)?Math.max(p.outs/450,p.g/55):(p.ab+p.bb)/450)):0);closeBooks();S.teams.forEach((t,i)=>all2(t).forEach(p=>record(p,TEAMS[i])));S.fa.forEach(p=>record(p,'自由球員'));
+function offseason(){fix();msg='';markOps();everyone().forEach(p=>p.bench=p.age>=29?Math.max(0,.5-(isP(p)?Math.max(p.outs/450,p.g/55):(p.ab+p.bb)/450)):0);closeBooks();S.teams.forEach((t,i)=>all2(t).forEach(p=>record(p,TEAMS[i])));S.fa.forEach(p=>record(p,'自由球員'));
 S.fa.forEach(grow);S.fa=S.fa.filter(p=>!done(p)&&!(p.age>=25&&ov(p)<=50&&Math.random()<Math.min(.9,.25+(p.age-25)*.05)));
 S.teams.forEach((t,ti)=>{if(ti===S.me)all2(t).forEach(p=>{mark(p);grow(p);p.retire=done(p)});else{all2(t).forEach(grow);let l=all2(t).filter(p=>!done(p)).sort(best);S.fa.push(...l.splice(60));while(l.length<60)l.push(rookie());t.a=l;t.b=[];arrange(t)}});
-S.fa=[...S.fa,...Array.from({length:15},rookie)].sort(best).slice(0,80);S.prev=order(year);[...S.teams.flatMap(all2),...S.fa].forEach(p=>p.perf=perfF(p));aiSettle();abroad();if(S.winner===S.me){mine().forEach(p=>p.mo=Math.min(100,mo(p)+15));msg='總冠軍！全隊士氣 +15'}[...S.teams.flatMap(all2),...S.fa].forEach(p=>heal(p,60));S.off=true;S.om=0;S.fw=null;S.rw={d:1};tab='首頁';save();draw()}
+S.fa=[...S.fa,...Array.from({length:15},rookie)].sort(best).slice(0,80);S.prev=order(year);[...S.teams.flatMap(all2),...S.fa].forEach(p=>p.perf=perfF(p));aiSettle();abroad();if(S.winner===S.me){mine().forEach(p=>p.mo=Math.min(100,mo(p)+15));msg='總冠軍！全隊士氣 +15'}[...S.teams.flatMap(all2),...S.fa].forEach(p=>heal(p,60));S.off=true;S.om=0;S.fw=null;S.rw={d:1};tab='首頁';evSeasonEnd();save();draw();evShow()}
 const asking=()=>all2(S.teams[S.me]).filter(p=>p.retire);
 function answer(n,stay){const p=asking()[n],t=S.teams[S.me];delete p.retire;if(!stay){t.a=t.a.filter(x=>x!==p);t.b=t.b.filter(x=>x!==p)}msg=p.name+(stay?' 同意再打一年':' 已退休');document.getElementById('card').close();save();draw()}
 function askRetire(n){const p=asking()[n],el=document.getElementById('card');el.innerHTML=`<h2>確定讓 ${p.name} 退休嗎？</h2><p>退休後無法復出。</p><div class="row"><button class="go" onclick="answer(${n},false)">確定退休</button></div><form method="dialog"><button>取消</button></form>`;el.showModal()}
 const retireBox=()=>S.off&&asking().length?'<h2>這些球員想退休</h2>'+table(['球員','齡','總評',''],asking().map((p,n)=>tr([link(p,S.teams[S.me].a.includes(p)?'a':'b',S.teams[S.me][S.teams[S.me].a.includes(p)?'a':'b'].indexOf(p)),p.age,chip(ov(p)),`<button onclick="answer(${n},true)">再打一年</button> <button onclick="askRetire(${n})">同意退休</button>`]))):'';
-function startSeason(){if((S.om||0)<5)return;if(offers().length){msg='還有國外報價沒回覆';draw();return}const t=S.teams[S.me];if(asking().length){msg='還有球員的退休請求沒回覆';draw();return}if(pending().length){msg='還有到期合約沒處理';draw();return}if(avail()<0&&mine().some(p=>p.yrs>0&&p.sal>15)){msg='預算超支 '+money(-avail())+'，請釋出球員或調降球探預算';draw();return}if(msg=problem()){draw();return}S.fa=S.fa.filter(p=>!done(p));[...all2(S.teams[S.me]),...S.fa].forEach(p=>{delete p.plan;delete p.base});S.year++;msg='';newSeason();save();draw()}
+function startSeason(){if(evPending()){evShow();return}if((S.om||0)<5)return;if(offers().length){msg='還有國外報價沒回覆';draw();return}const t=S.teams[S.me];if(asking().length){msg='還有球員的退休請求沒回覆';draw();return}if(pending().length){msg='還有到期合約沒處理';draw();return}if(avail()<0&&mine().some(p=>p.yrs>0&&p.sal>15)){msg='預算超支 '+money(-avail())+'，請釋出球員或調降球探預算';draw();return}if(msg=problem()){draw();return}S.fa=S.fa.filter(p=>!done(p));[...all2(S.teams[S.me]),...S.fa].forEach(p=>{delete p.plan;delete p.base});S.year++;msg='';newSeason();save();draw()}
 const date=()=>{const d=new Date(2027,S.half?6:3,1+Math.floor(S.day*(S.half?92:91)/60));return `${d.getMonth()+1}月${d.getDate()}日`};
 const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.join('')}</table></div>`;
 const tr=(c,attr='')=>`<tr ${attr}>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`;
@@ -501,11 +504,11 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.1.0';let started=false;
+const VER='0.2.0';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
-const live=[['續約通知',contractBox()],['退休通知',retireBox()],['國外球隊報價',offerBox()],['自由市場出價',fwBox()]].filter(x=>x[1]).map(([t,b])=>({id:t,t,b,d:'待處理',r:0}));
+const live=[['續約通知',contractBox()],['退休通知',retireBox()],['國外球隊報價',offerBox()],['自由市場出價',fwBox()],['代言邀約',dealBox()],['老闆與球場事件',evBox()]].filter(x=>x[1]).map(([t,b])=>({id:t,t,b,d:'待處理',r:0}));
 return [...live,...(S.mail||[])]}
 function openMail(id){mailSel=id;const m=(S.mail||[]).find(x=>x.id===id);if(m){m.r=1;save()}draw();scrollTo(0,0)}
 function inbox(){const l=mails(),m=l.find(x=>x.id===mailSel);
@@ -523,18 +526,20 @@ const F={};
 function guide(){const G=[
 ['底部按鈕','黃色按鈕推進進度（打下一場、季後賽、休賽季等）。球季中另有「10 場」和「一個月」可以快速模擬。下面五個圖示切換分頁。'],
 ['首頁','看下一場對戰和提醒。「上一場比賽」「棒次表」點標題展開，點球員名字看球員卡。'],
+['事件','老闆和球場偶爾會來問你意見，回覆後才能繼續推進。包含戰績墊底、主場出借演唱會、衛冕冠軍。'],
 ['信箱','從首頁的「✉ 信箱」進入。點一列看內容，可「全部已讀」或「刪除已讀」。標「待處理」的續約、報價要在內容頁回覆。'],
 ['陣容（一軍／二軍）','用下拉選單切換打者或投手，「自動整隊」只整理目前看的那一類。一軍投手可選 5 或 6 人輪值；先發、中繼、終結可自由指定。點球員名字可在球員卡做異動。一軍上限 28 人，全隊 60 人。'],
 ['比賽（戰績／排行榜）','戰績看上半季、全年排名和最近比賽，「詳細數據」看單場成績。排行榜看各項數據領先者。'],
 ['自由市場','用排序按鈕找人，談約時填年數和年薪（最低 84 萬），不用簽約金。'],
 ['選秀','上半季結束後舉行，共 5 輪。輪到你時選一人，直接簽 2 年、年薪 84 萬，進二軍。'],
-['交易','先點對方球隊，用下拉選單切換我方和對方球員，每邊最多勾 3 人，再按「提出交易」。傷兵和保護中的新秀不能交易。'],
-['財務','看預算和年薪總額，設定球探預算與球團設施，也能在合約表提前談續約。'],
+['交易','先點對方球隊，可切換我方或對方球員並依位置篩選，每邊最多 3 人。勾選自己的球員後按「向各隊問價」可看各隊出價。休賽季交易不受 60 人限制，開季前要降到 60 人。保護中的新秀不能交易。'],
+['財務','看預算、球迷關注度和代言合約，設定球探預算與球團設施，也能提前談續約。打者上季 OPS+ 低於 100，續約時會適度減薪。'],
 ['設定','看玩法介紹、儲存遊戲，或重新開始（會刪除存檔）。']];
 return '<details class="fold"><summary>玩法介紹</summary>'+G.map(([t,d])=>`<details class="fold" style="margin-left:12px"><summary>${t}</summary><p>${d}</p></details>`).join('')+'</details>'}
 
 // 電腦球隊開季前補足陣容（至少 55 人、投手 28、捕手 5）
 function aiRefill(){S.teams.forEach((t,i)=>{if(i===S.me)return;
+if(count(t)>60)trimAI(t);
 const add=test=>{let c=[...S.fa].filter(p=>test(p)&&!(p.left!==undefined&&S.year<=p.left+1)).sort(best)[0];if(c)S.fa.splice(S.fa.indexOf(c),1);else{let n=0;do c=rookie();while(!test(c)&&++n<300)}delete c.bid;c.sal=Math.max(7,market(c));c.yrs=1;c.home=false;t.b.push(c)};
 const n=f=>all2(t).filter(f).length;let k=0;
 while(n(p=>p.pos==='捕手')<5&&k++<10)add(p=>p.pos==='捕手');
@@ -544,11 +549,120 @@ if(S.ai[i])S.ai[i].budget=Math.max(S.ai[i].budget,aiPay(i)+aiUp(i)+(S.ai[i].buil
 // 自由球員久未簽約退休：總評 65～73 滿 2 季、74 以上滿 3 季
 function faRetire(){S.teams.forEach(t=>all2(t).forEach(p=>delete p.idle));S.fa=S.fa.filter(p=>{p.idle=p.idle===undefined?0:p.idle+1;const v=shown(ov(p));return !(v>73?p.idle>=3:v>=65&&p.idle>=2)})}
 
+// ===== 電腦調度（只影響電腦球隊） =====
+function cpuOrder(L){if(L.length<9)return L;const left=[...L],take=f=>left.splice(left.indexOf([...left].sort((a,b)=>f(b)-f(a))[0]),1)[0],all=p=>p.con+p.pow+p.eye;
+const third=take(all),fourth=take(p=>p.pow*2+p.con),first=take(p=>p.eye*2+p.con+p.spd),second=take(p=>p.con+p.eye),fifth=take(p=>p.pow+p.con);
+return [first,second,third,fourth,fifth,...left.sort((a,b)=>all(b)-all(a))]}
+function cpuRelief(d,n,lead){const l=d.rp.filter(x=>!d.seen.has(x)&&x.en>=60);if(!l.length)return null;
+const byOv=[...l].sort((a,b)=>ov(b)-ov(a)),cl=l.find(x=>x.role==='CL'),rest=byOv.filter(x=>x!==cl);
+if(n>=9&&lead>=0&&lead<=3&&cl)return cl;
+if(n<=5)return [...(rest.length?rest:l)].sort((a,b)=>b.sta-a.sta)[0];
+if(Math.abs(lead)>=6)return rest[rest.length-1]||byOv[0];
+if(n>=7&&Math.abs(lead)<=2)return rest[0]||cl;
+return rest[Math.floor(rest.length/2)]||cl}
+function recentForm(p){let v=ov(p);
+if(isP(p)){if((p.outs||0)>=45)v+=Math.max(-5,Math.min(5,(4.3-p.r*27/p.outs)*2))}
+else if((p.ab||0)>=60){const ops=(p.h+p.bb)/(p.ab+p.bb)+(p.h+p.d2+2*p.d3+3*p.hr)/p.ab;v+=Math.max(-5,Math.min(5,(ops-.72)*20))}
+if(p.age<=23)v+=2;return p.inj?v-100:v}
+function cpuManage(){S.teams.forEach((t,i)=>{if(i===S.me)return;
+for(let k=0;k<t.a.length;k++){const p=t.a[k],q=t.b.filter(q=>isP(q)===isP(p)&&!q.inj&&!q.prot&&(p.pos!=='捕手'||q.pos==='捕手')).sort((a,b)=>recentForm(b)-recentForm(a))[0];
+if(q&&recentForm(q)>recentForm(p)+4){t.b[t.b.indexOf(q)]=p;t.a[k]=q;q.fp=p.fp;q.role=p.role;delete p.role}}
+assignRoles(t)})}
+
+// ===== 電腦選秀與自由市場：看缺什麼位置和球隊方針 =====
+const SPEND={win:.8,mid:.6,rebuild:.4}; // 單一球員最多用掉剩餘預算的比例
+function aiDraft(i,p){const k=plan(i),[now,later]=k==='win'?[1.3,.8]:k==='rebuild'?[.6,1.4]:[1,1];return ov(p)*now+p.pot*later+(fitNeed(all2(S.teams[i]),p)-1)*16}
+function appeal(i,p){const k=plan(i),need=Math.max(.15,fitNeed(all2(S.teams[i]),p)-.5);
+const age=k==='win'?(p.age>=24&&p.age<=33?1.5:p.age<=23?.6:1):k==='rebuild'?(p.age<=25?1.8:p.age>=31?.25:1):1;return need*need*age}
+function eager(i,p){const f=fitNeed(all2(S.teams[i]),p);return f>=1.3?1.08:f<1?.93:1}
+
+// ===== 電腦續約與陣容：留核心、放老將、有接班人就不硬留 =====
+function aiKeep(i,p){if(p.prot||p.age<30)return true;const k=plan(i),l=all2(S.teams[i]),f=fitNeed(l,p),costly=want(p,1,false,i)>=25;
+if(f>=1.3&&k!=='rebuild')return true; // 這個位置的主力
+if(p.age>=34&&f<1.3)return false;
+if(k==='rebuild'&&p.age>=32&&costly)return false;
+const heirs=l.filter(x=>x!==p&&grp(x)===grp(p)&&x.age<=27&&ov(x)>=ov(p)-2).length,slots=isP(p)&&ptype(p)!=='CL'?3:1;
+if(heirs>=slots&&(costly||f<1))return false;
+return !(f<1&&costly)}
+function aiYears(i,p){const max=Math.max(...terms(p));if(p.age>=33)return 1;
+const core=p.age<=28&&fitNeed(all2(S.teams[i]),p)>=1.3;return Math.min(max,core?3+R(3):1+R(plan(i)==='rebuild'&&p.age>=30?1:3))}
+
+// ===== 0.1.5：問價 =====
+let TF='全部',INQ=null;
+function askPrice(){const give=[...T.give];if(!give.length){msg='請先勾選要問價的球員';draw();return}
+const keep=T,list=[];S.teams.forEach((t,i)=>{if(i===S.me)return;const o=all2(t),room=Math.max(0,aiRoom(i));
+const test=(get,ask)=>{T={t:i,give:new Set(give),get:new Set(get),pay:0,ask};return !tradeCheck()};
+if(give.some(p=>fitNeed(o,p)>=1)){let ask=Math.floor(Math.min(packSum(give.map(p=>tradeVal(o,p)))*.8,packSum(give.map(price))*.85,room)/10)*10;
+for(let n=0;n<8&&ask>0;n++,ask=Math.floor(ask*.85/10)*10)if(test([],ask)){list.push({t:i,get:[],ask});break}}
+const p=tradable(i).find(p=>test([p],0));if(p)list.push({t:i,get:[p],ask:0})});
+T=keep;INQ={give,list};msg=list.length?`收到 ${list.length} 個報價`:'目前沒有球隊出價';draw()}
+function inqBox(){if(!INQ)return '';return `<h3>報價（送出 ${INQ.give.map(p=>p.name).join('、')}）</h3>`+(INQ.list.map((o,k)=>`<div class="item"><b>${TEAMS[o.t]}</b>：${o.get.length?o.get.map(p=>`${p.name}（${grp(p)}・${p.age} 歲・總評 ${shown(ov(p))}）`).join('、'):'現金 '+big(o.ask)}<div class="row"><button class="go" onclick="takeOffer(${k})">接受</button></div></div>`).join('')||'<p><small>沒有球隊出價。</small></p>')}
+function takeOffer(k){const o=INQ.list[k],has=(i,l)=>l.every(p=>all2(S.teams[i]).includes(p));if(!has(S.me,INQ.give)||!has(o.t,o.get)){INQ=null;msg='球員名單已變動，請重新問價';draw();return}T={t:o.t,give:new Set(INQ.give),get:new Set(o.get),pay:0,ask:o.ask};propose()}
+// ===== 0.1.5：OPS+ =====
+function markOps(){const bat=everyone().filter(p=>!isP(p)),pa=p=>p.ab+p.bb+(p.sf||0),sum=k=>bat.reduce((a,p)=>a+(p[k]||0),0);
+const t={ab:sum('ab'),h:sum('h'),bb:sum('bb'),sf:sum('sf'),d2:sum('d2'),d3:sum('d3'),hr:sum('hr')};if(!t.ab)return;const lo=obp(t),ls=slg(t);
+everyone().forEach(p=>{if(!isP(p)&&pa(p)>=100)p.opsp=Math.round(100*(obp(p)/lo+slg(p)/ls-1));else delete p.opsp})}
+function opsCut(p){return p.opsp<100?1-Math.min(.2,(100-p.opsp)*.004):1}
+// ===== 0.1.5：球迷關注度 =====
+function loyal(){return city()[3]}
+function fanStart(){return 55+loyal()*5}
+function fanVal(){return S.fans?.v??fanStart()}
+function fanMul(i){return i===S.me?1+(fanVal()-50)*.003:1}
+function addFans(d){if(d<0)d*=1-loyal()*.1;S.fans.v=Math.max(0,Math.min(100,Math.round(S.fans.v+d)))}
+function seasonFans(rec){if(!S.fans)return;addFans((pct(rec)-.5)*100+(S.winner===S.me?10:0))}
+// 球星（總評 85 以上）加入或離開；同一人每年各只算一次
+function syncFans(){const now={};mine().forEach(p=>now[p.name]=shown(ov(p))>=85?1:0);let dirty=false;
+if(!S.fans){S.fans={v:fanStart(),roster:now,seen:{}};dirty=true}
+const f=S.fans,once=k=>{k=S.year+k;if(f.seen[k])return false;return f.seen[k]=1};
+for(const n in f.roster)if(f.roster[n]&&!(n in now)&&once('-'+n)){addFans(-8);dirty=true}
+for(const n in now)if(now[n]&&!(n in f.roster)&&once('+'+n)){addFans(8);dirty=true}
+if(JSON.stringify(f.roster)!==JSON.stringify(now)){f.roster=now;dirty=true}
+if(!S.fin.deal&&!S.fin.offers){S.fin.offers=makeDeals();dirty=true}
+if(dirty)save()}
+function fanBox(){const v=fanVal();return `<section><h2>球迷關注度 ${v}</h2><p>球迷忠誠度 ${stars(loyal())}</p><div style="height:10px;border-radius:5px;background:var(--line)"><div style="height:10px;border-radius:5px;width:${v}%;background:#e06a00"></div></div><p><small>門票和周邊 ${v>=50?'加成 +':'減少 '}${Math.round((v-50)*.3*10)/10}%。戰績、球星加入或離開會影響關注度；忠誠度越高掉得越少。</small></p></section>`}
+// ===== 0.1.5：代言 =====
+function makeDeals(){const k=(.4+.2*loyal())*(1+(fanVal()-50)*.002),n=v=>Math.round(v*k*(.9+Math.random()*.2));
+return [[n(100)],[n(90),n(150)],[n(90),n(150),n(160)]]}
+function signDeal(k){const pay=S.fin.offers?.[k];if(!pay)return;S.fin.deal={pay,i:1};S.fin.offers=null;S.fin.budget+=pay[0];msg=`簽下 ${pay.length} 年代言，本期入帳 ${money(pay[0])}`;save();draw()}
+function payDeal(){const d=S.fin.deal;if(!d)return;if(d.i<d.pay.length)S.fin.budget+=d.pay[d.i++];else S.fin.deal=null}
+function dealBox(){const d=S.fin.deal;if(d)return tab==='財務'?`<section><h2>代言合約</h2><p>${d.pay.map((v,i)=>`第 ${i+1} 年 ${money(v)}${i<d.i?'（已入帳）':''}`).join('<br>')}</p></section>`:'';
+if(!S.fin.offers)return '';return `<section><h2>代言邀約（選一個）</h2>${S.fin.offers.map((pay,k)=>`<div class="item"><b>${pay.length} 年約</b>：${pay.map((v,i)=>`第 ${i+1} 年 ${money(v)}`).join('、')}<div class="row"><button class="go" onclick="signDeal(${k})">簽這個</button></div></div>`).join('')}</section>`}
+
+// ===== 0.2.0：事件 =====
+function evs(){return S.ev=S.ev||{q:[],dry:0}}
+function evPending(){return !!S.ev?.q?.length}
+const EVENTS={
+last:{title:'季賽墊底',text:'老闆：「這季墊底了。我再給你錢，你能進步嗎？」',yes:'會',no:'不會',hint:'會：收到 2,000 萬；下季還是墊底，結餘扣 500 萬。'},
+concert:{title:'主場被拿去當演唱會場地',text:'主辦單位想借用你的主場開演唱會。',yes:'同意',no:'不同意',hint:'同意：收到 500 萬，球迷關注度 -10，全隊士氣 -5。'},
+champ:{title:'衛冕冠軍',text:'老闆：「恭喜奪冠！明年也要拿冠軍。」',yes:'沒問題！',no:'有點難…',hint:'沒問題：馬上收到 2,000 萬，但衛冕失敗的話，下次結算撥入的營收少一半。不管怎麼回答，衛冕成功都有 2,000 萬獎金，球迷關注度變 1.3 倍。'}};
+function evBox(){return (S.ev?.q||[]).map((id,i)=>{const e=EVENTS[id];return `<section><h2>${e.title}</h2><p>${e.text}</p><p><small>${e.hint}</small></p><div class="row"><button class="go" onclick="evAnswer(${i},true)">${e.yes}</button><button onclick="evAnswer(${i},false)">${e.no}</button></div></section>`}).join('')}
+function evShow(){if(!evPending())return;const e=EVENTS[S.ev.q[0]];dialog(`<h2>${e.title}</h2><p>${e.text}</p><p><small>${e.hint}</small></p><div class="row"><button class="go" onclick="evAnswer(0,true)">${e.yes}</button><button onclick="evAnswer(0,false)">${e.no}</button></div>`)}
+function evAnswer(i,yes){const ev=evs(),id=ev.q.splice(i,1)[0];if(!id)return;const e=EVENTS[id];let result='';
+if(id==='last'){if(yes){S.fin.budget+=2000;ev.last=S.year;result='收到 2,000 萬。下季再墊底會扣 500 萬。'}else result='維持現狀。'}
+if(id==='concert'){if(yes){S.fin.budget+=500;if(S.fans)S.fans.v=Math.max(0,S.fans.v-10);mine().forEach(p=>p.mo=Math.max(20,mo(p)-5));result='收到 500 萬，關注度 -10，全隊士氣 -5。'}else result='主場保留給球隊。'}
+if(id==='champ'){ev.defend={promise:yes,year:S.year};if(yes){S.fin.budget+=2000;result='老闆撥給你 2,000 萬。'}else result='老闆拍了拍你的肩膀：「盡量吧。」'}
+post(e.title,`<p>你的回答：${yes?e.yes:e.no}</p><p>${result}</p>`);msg=result;
+document.getElementById('card').close();save();draw();evShow()}
+// 在 closeBooks 之後呼叫：S.fin.base 是這次撥入的營收
+function evSeasonEnd(){const ev=evs(),last=order(year)[5]===S.me,won=S.winner===S.me,note=[];
+ev.dry=ev.concertDone===S.year?0:(ev.dry||0)+1;
+if(ev.last!==undefined&&ev.last<S.year){if(last){S.fin.budget-=500;note.push('連續墊底，老闆扣回 500 萬。')}delete ev.last}
+const d=ev.defend;if(d&&d.year<S.year){if(won){S.fin.budget+=2000;if(S.fans)S.fans.v=Math.min(100,Math.round(S.fans.v*1.3));note.push('衛冕成功！獎金 2,000 萬，球迷關注度提升 30%。')}
+else if(d.promise){const cut=Math.round((S.fin.base||0)/2);S.fin.budget-=cut;S.fin.base-=cut;note.push(`衛冕失敗，這次撥入的營收減半（少 ${money(cut)}）。`)}
+else note.push('衛冕沒有成功。');delete ev.defend}
+if(note.length)post('老闆的回應',note.map(x=>`<p>${x}</p>`).join(''));
+ev.q=ev.q.filter(x=>x!=='concert');if(last)ev.q.push('last');if(won)ev.q.push('champ')}
+// 演唱會：每季 20%，連續三季沒遇到則下一季必定出現
+function evDay(){if(S.off)return;const ev=evs();if(ev.season!==S.year){ev.season=S.year;ev.at=(ev.dry>=3||Math.random()<.2)?Math.max(S.half*60+S.day,5+R(100)):null}
+if(ev.at!==null&&ev.concertDone!==S.year&&S.half*60+S.day>=ev.at){ev.concertDone=S.year;ev.q.push('concert')}}
+
 // ===== 主流程 =====
 function day(){const hurt=new Set(mine().filter(p=>p.inj)),low=new Set(mine().filter(sad));playDay();
 mine().filter(p=>p.inj&&!hurt.has(p)).forEach(p=>post('傷病：'+p.name,`<p>${p.name}（${p.pos}）${p.inj.n}，預計缺陣 ${p.inj.d} 天。</p>`));
 mine().filter(p=>sad(p)&&!low.has(p)).forEach(p=>post('士氣低落：'+p.name,`<p>${p.name}（${p.pos}）目前士氣 ${mo(p)}。多給出賽機會會回升。</p>`));
-if(!S.off&&!S.po&&!S.draft&&Math.random()<.06)cpuTrade()}
+if(!S.off&&!S.po&&!S.draft&&Math.random()<.06)cpuTrade();
+if(!S.off&&!S.draft&&S.day%5===0)cpuManage();
+evDay()}
 function nextYear(){const y=S.year;startSeason();if(S.year!==y){aiRefill();faRetire();save();draw()}}
 function showTitle(app){app.innerHTML=`<div class="title"><h1>⚾ 島嶼職棒總教練</h1><button class="go" onclick="started=true;draw();scrollTo(0,0)">開始遊戲</button><p><small>版本 ${VER}</small></p></div>`}
 function foldSections(app){[...app.querySelectorAll('h2')].forEach((h,n)=>{if(h.closest('details'))return;
@@ -558,6 +672,7 @@ d.open=key in F?F[key]:!/上一場|棒次|中繼|終結/.test(key)&&(n===0||/下
 function showToast(){if(msg&&msg!==lastMsg){document.getElementById('toast')?.remove();const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),2500)}lastMsg=msg}
 function mailBadge(){document.querySelectorAll('#app .sub button').forEach(b=>{if(b.textContent==='信箱'){const n=mails().filter(x=>!x.r).length;if(n)b.textContent=`信箱（${n}）`}})}
 function draw(){const app=document.getElementById('app');if(!started)return showTitle(app);
+if(S&&S.fin&&S.teams&&!S.exp)syncFans();
 if(S&&S.teams&&tab==='二軍')fillFarm(S.teams[S.me]);
 const was=app.dataset.tab,scroll=[...app.querySelectorAll('.wrap')].map(w=>[w.scrollLeft,w.scrollTop]);
 renderPage();app.dataset.tab=S?(S.exp?'擴編':tab):'';
