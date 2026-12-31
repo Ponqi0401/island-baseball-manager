@@ -177,12 +177,11 @@ const tenure=p=>Math.max(0,S.year-(p.since??S.year));
 const off=p=>Math.min(.2,tenure(p)*.04);
 const homeStars=(i=S.me)=>all2(S.teams[i]).filter(p=>p.home&&shown(ov(p))>=90);
 const stars$=(i=S.me)=>all2(S.teams[i]).filter(p=>shown(ov(p))>=90);
-const FAC={st:{n:'球場擴建',cost:[8000,14000,22000],keep:[0,600,1300,2200],d:'每級門票 +25%'},fm:{n:'二軍訓練基地',cost:[6000,12000,20000],keep:[0,800,1800,3000],d:'每級 24 歲以下球員成長 +20%、傷兵復健時間 -10%'}};
+const FAC={st:{n:'球場擴建',cost:[8000,14000,22000],keep:[0,500,1100,1800],d:'每級門票 +25%'},fm:{n:'二軍訓練基地',cost:[6000,12000,20000],keep:[0,650,1500,2500],d:'每級 24 歲以下球員成長 +20%、傷兵復健時間 -10%'}};
 const lv=k=>S.fin?.[k]||0,upkeep=()=>FAC.st.keep[lv('st')]+FAC.fm.keep[lv('fm')];
-function build(k){const F=FAC[k],n=lv(k),c=F.cost[n],more=F.keep[n+1]-F.keep[n];if(c+more>avail()){msg='預算不足：需要 '+money(c+more);draw();return}dialog(`<h2>${F.n}升到 ${n+1} 級？</h2><p>建設費 ${money(c)}，每年保養費 ${money(F.keep[n+1])}。</p><div class="row"><button class="go" onclick="doBuild('${k}')">確定升級</button></div>`)}
+function build(k){const F=FAC[k],n=lv(k),c=F.cost[n],more=F.keep[n+1]-F.keep[n];if(c+more>avail()){msg='預算不足：需要 '+money(c+more);draw();return}dialog(`<h2>${F.n}升到 ${n+1} 級？</h2><p>建設費 ${money(c)}，每年保養費 ${money(F.keep[n+1])}。升級後不能降級。</p><div class="row"><button class="go" onclick="doBuild('${k}')">確定升級</button></div>`)}
 function doBuild(k){S.fin.build=(S.fin.build||0)+FAC[k].cost[lv(k)];S.fin[k]=lv(k)+1;document.getElementById('card').close();msg=FAC[k].n+'升級完成';save();draw()}
-function downgrade(k){if(!(S.off||(!S.half&&!S.day))){msg='季中不能降級，休賽季再調整';draw();return}S.fin[k]=lv(k)-1;msg=FAC[k].n+'降一級，建設費不退';save();draw()}
-const facBox=()=>'<section><h2>球隊設施</h2>'+Object.entries(FAC).map(([k,F])=>{const n=lv(k);return `<div class="item"><b>${F.n}　${n}/3 級</b><br><small>${F.d}。目前保養費每年 ${money(F.keep[n])}</small><div class="row">${n<3?`<button onclick="build('${k}')">升級 ${money(F.cost[n])}（保養 ${F.keep[n+1]}/年）</button>`:''}${n?`<button onclick="downgrade('${k}')">降級</button>`:''}</div></div>`}).join('')+'</section>';
+const facBox=()=>'<section><h2>球隊設施</h2>'+Object.entries(FAC).map(([k,F])=>{const n=lv(k);return `<div class="item"><b>${F.n}　${n}/3 級</b><br><small>${F.d}。目前保養費每年 ${money(F.keep[n])}</small><div class="row">${n<3?`<button onclick="build('${k}')">升級 ${money(F.cost[n])}（保養 ${F.keep[n+1]}/年）</button>`:''}</div></div>`}).join('')+'</section>';
 const cityOf=i=>CITY[S.meta?.cities?.[i]??TEAMS[i].slice(0,2)]||CITY['台北'];
 function revenue(rank,w,i=S.me){const[,,m,l]=cityOf(i),prize=Math.round(10000*[1,.85,.72,.62,.55,.5][rank]),tv=10000,d=w-.5,perf=1+d*(d<0?2*(1-l*.16):2),n=stars$(i).length,h=homeStars(i).length,
 ticket=Math.round(fanMul(i)*(2000+m*1500)*perf*(1+Math.min(.3,n*.03+h*.03))*(1+.25*(i===S.me?lv('st'):S.ai?.[i]?.st||0))),merch=Math.round(fanMul(i)*(800+l*700)*(.7+m*.1)*(1+Math.min(.5,n*.05+h*.07)));return{prize,tv,ticket,merch,total:prize+tv+ticket+merch}}
@@ -314,7 +313,7 @@ const aiPay=i=>all2(S.teams[i]).reduce((a,p)=>a+(p.yrs>0?p.sal*12:0),0);
 const aiLv=(i,k)=>S.ai?.[i]?.[k]||0,aiUp=i=>FAC.st.keep[aiLv(i,'st')]+FAC.fm.keep[aiLv(i,'fm')];
 const aiRoom=i=>S.ai[i].budget-aiPay(i)-1000-aiUp(i)-(S.ai[i].build||0);
 function pickT(p){const w=S.teams.map((t,i)=>i===S.me?0:Math.max(1,aiRoom(i)-offered(i))*cityOf(i)[2]**2*(p?appeal(i,p):1));let x=Math.random()*w.reduce((a,b)=>a+b,0);const k=w.findIndex(v=>(x-=v)<0);return k<0?(S.me?0:1):k}
-function aiBuild(i){const a=S.ai[i];if(aiRoom(i)<0){const k=aiLv(i,'st')?'st':'fm';if(a[k])a[k]--;return}for(const k of cityOf(i)[2]>=3?['st','fm']:['fm','st']){const n=aiLv(i,k);if(n<3&&aiRoom(i)>FAC[k].cost[n]+FAC[k].keep[n+1]+4000){a.build=(a.build||0)+FAC[k].cost[n];a[k]=n+1;return}}}
+function aiBuild(i){const a=S.ai[i];if(aiRoom(i)<0)return;for(const k of cityOf(i)[2]>=3?['st','fm']:['fm','st']){const n=aiLv(i,k);if(n<3&&aiRoom(i)>FAC[k].cost[n]+FAC[k].keep[n+1]+4000){a.build=(a.build||0)+FAC[k].cost[n];a[k]=n+1;return}}}
 const offered=i=>S.fa.reduce((a,p)=>a+(p.ai&&p.ai.t===i&&p.ai.c?p.ai.c*12:0),0);
 const canDrop=(t,p)=>{const l=all2(t).filter(x=>!x.prot),P=l.filter(isP).length;return !p.prot&&(isP(p)?P>22:l.length-P>22&&(p.pos!=='捕手'||l.filter(x=>x.pos==='捕手').length>3))};
 const drop=(t,p)=>{t.a=t.a.filter(x=>x!==p);t.b=t.b.filter(x=>x!==p);delete p.next;S.fa.push(p)};
@@ -508,7 +507,7 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.2.4';let started=false;
+const VER='0.2.5';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
@@ -537,7 +536,7 @@ function guide(){const G=[
 ['自由市場','用排序按鈕找人，談約時填年數和年薪（最低 84 萬），不用簽約金。'],
 ['選秀','上半季結束後舉行，共 5 輪。輪到你時選一人，直接簽 3 年、年薪 84 萬，進二軍。前兩年沒上一軍不會降士氣。'],
 ['交易','先點對方球隊，可切換我方或對方球員並依位置篩選，每邊最多 3 人。勾選自己的球員後按「向各隊問價」可看各隊出價。休賽季交易不受 60 人限制，開季前要降到 60 人。保護中的新秀不能交易。'],
-['財務','看預算、球迷關注度和代言合約，設定球探預算與球團設施，也能提前談續約。打者上季 OPS+ 低於 100，續約時會適度減薪。'],
+['財務','看預算、球迷關注度和代言合約，設定球探預算與球團設施（設施升級後不能降級），也能提前談續約。打者上季 OPS+ 低於 100，續約時會適度減薪。'],
 ['設定','看玩法介紹、儲存遊戲。換手機或電腦前先「匯出存檔」，到新裝置再「匯入存檔」。也能重新開始（會刪除存檔）。']];
 return '<details class="fold"><summary>玩法介紹</summary>'+G.map(([t,d])=>`<details class="fold" style="margin-left:12px"><summary>${t}</summary><p>${d}</p></details>`).join('')+'</details>'}
 
