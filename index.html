@@ -221,7 +221,7 @@ function bid(){const{p,fa}=N,y=+document.getElementById('ny').value,c=Math.round
 if(!fa&&locked())return say('續約期已過，下個賽季開打後才能再談。');if(!fa&&sad(p))return say('「我現在不想續約。」（士氣低於 60）');const ext=!fa&&p.yrs>0;if((ext?c-p.sal:c)*12>avail()-(fa?reserved(p):0))return say('預算不足。');const w=want(p,y,fa);
 if(fa&&S.fw&&c>=w*.75&&c<w*1.25){p.bid={y,c};document.getElementById('card').close();msg=p.name+(beaten(p)?'：出價仍低於電腦':'正在考慮你的報價');save();draw();return}
 if(c<Math.floor(w*(fa&&S.fw?.75:.95))){p.tk=strikes(p)+(c<w*.75?2:1);p.tkY=tkKey();save();return say(c<w*.75?'「這個價碼差太多了。」':'「很接近了，再加一點。」')}
-if(fa){delete p.bid;delete p.ai;S.fa.splice(S.fa.indexOf(p),1);contract(p,y,c);p.home=false;delete p.next;S.teams[S.me].b.push(zero(p))}else if(ext)p.next={yrs:y,sal:c};else{p.sal=c;p.yrs=y}
+if(fa){logBid(p,{y,c},'✅ 簽下了');delete p.bid;delete p.ai;S.fa.splice(S.fa.indexOf(p),1);contract(p,y,c);p.home=false;delete p.next;S.teams[S.me].b.push(zero(p))}else if(ext)p.next={yrs:y,sal:c};else{p.sal=c;p.yrs=y}
 if(S.off&&!fa)p.rn=S.year;p.mo=fa?75:Math.min(95,(p.mo??75)+10);document.getElementById('card').close();msg=p.name+(fa?' 簽下 ':' 續約 ')+y+' 年，年薪 '+money(c*12);save();draw()}
 function letGo(n){const p=pending()[n],t=S.teams[S.me];t.a=t.a.filter(x=>x!==p);t.b=t.b.filter(x=>x!==p);p.left=S.year;p.home=false;S.fa.push(p);msg=p.name+' 離隊';save();draw()}
 function renewAll(){let k=0;pending().sort(best).forEach(p=>{const c=want(p,1);if(!sad(p)&&strikes(p)<3&&c*12<=avail()){p.sal=c;p.yrs=1;p.rn=S.year;k++}});msg='已續約 '+k+' 人（各 1 年）';save();draw()}
@@ -250,7 +250,7 @@ const beaten=p=>p.bid&&p.ai&&score(p,p.ai)>score(p,p.bid);
 const offerText=(p,o)=>`${o.y} 年・年薪 ${money(o.c*12)}`;
 const rivals=()=>S.fa.map((p,i)=>({p,i})).filter(x=>beaten(x.p));
 const rivalRows=l=>l.map(({p,i})=>`<div class="item"><b>${p.name}</b> ${chip(ov(p))}<br>${TEAMS[p.ai.t]}出 ${offerText(p,p.ai)}<br><small>你出 ${offerText(p,p.bid)}</small><div class="row"><button class="go" onclick="offer(${i})">跟進</button><button onclick="quit(${i})">放棄</button></div></div>`).join('');
-function quit(i){delete S.fa[i].bid;document.getElementById('card').close();save();draw()}
+function quit(i){logBid(S.fa[i],S.fa[i].bid,'已撤回');delete S.fa[i].bid;document.getElementById('card').close();save();draw()}
 const fwBox=()=>{if(!S.fw)return '';const l=S.fa.filter(p=>p.bid&&!beaten(p));return `<section><h2>自由球員談約期・第 ${S.fw.d}/14 天</h2>${rivalRows(rivals())}${l.map(p=>`<div class="item">${p.name}：考慮你的 ${offerText(p,p.bid)}</div>`).join('')}<p><small>到「球團 → 自由市場」報價。高於預期 25% 以上會當場簽下。</small></p></section>`};
 const faWorth=p=>ov(p)+(p.age<=25?Math.max(0,p.pot-ov(p))*.5:0);
 function worst(t){const l=all2(t).filter(p=>!p.prot),P=l.filter(isP).length,C=l.filter(p=>p.pos==='捕手').length;return l.filter(p=>isP(p)?P>22:l.length-P>22&&(p.pos!=='捕手'||C>3)).sort((a,b)=>faWorth(a)-faWorth(b))[0]}
@@ -506,7 +506,7 @@ if(tab==='首頁')return home();if(tab==='信箱')return inbox();if(tab==='行�
 if(tab==='財務')return finView();
 if(tab==='交易')return tradeView();
 if(tab==='設定')return guide()+'<h2>設定</h2><p>版本 '+VER+'</p><div class="row"><button class="go" onclick="manualSave()">儲存遊戲</button></div><div class="row"><button onclick="exportSave()">匯出存檔</button><button onclick="importSave()">匯入存檔</button></div>'+(hasBackup()?'<div class="row"><button onclick="restoreBackup()">換回匯入前的進度</button></div>':'')+'<div class="row"><button onclick="tipsReset()">重看新手引導</button></div><p><small>遊戲也會自動儲存。重新開始會刪除目前存檔，回到選縣市畫面。</small></p><p><small>本遊戲用 Google Analytics（含 Cookie）統計瀏覽人數和遊玩進度，用來改進遊戲，不會收集姓名、隊名或存檔內容。</small></p>'+donateBox('喜歡這個遊戲嗎？');
-if(tab==='自由市場')return `<h2>自由球員</h2><p><small>可用預算 ${money(avail())}。自己開年數和年薪，不用簽約金。</small></p>`+sortBar()+table(['球員','類型','齡','總評','預期年薪',''],sorted(S.fa.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'fa',i),tag(p),p.age,chip(ov(p)),money(want(p,1,true)*12),S.off&&!S.fw?'未開放':`<button onclick="offer(${i})">談約</button>${p.ai?' <small>'+TEAMS[p.ai.t]+' '+p.ai.c+' 萬</small>':''}`])));
+if(tab==='自由市場')return `<h2>自由球員</h2><p><small>可用預算 ${money(avail())}。自己開年數和年薪，不用簽約金。</small></p>`+bidBox()+sortBar()+table(['球員','類型','齡','總評','預期年薪',''],sorted(S.fa.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'fa',i),tag(p),p.age,chip(ov(p)),money(want(p,1,true)*12),S.off&&!S.fw?'未開放':`<button onclick="offer(${i})">談約</button>${p.ai?' <small>'+TEAMS[p.ai.t]+' 年薪 '+money(p.ai.c*12)+'</small>':''}`])));
 if(tab==='選秀')return S.draft?`<p>第 ${Math.floor(S.draft.turn/6)+1} / 5 輪，輪到你。潛力是球探估計的範圍。<br><small>${S.draft.news.slice(-5).join('、')}</small></p>`+sortBar(1)+table(['球員','類型','齡','總評','潛力',''],sorted(S.draft.pool.map((p,i)=>({p,i})),x=>x.p).map(({p,i})=>tr([link(p,'d',i),tag(p),p.age,chip(ov(p)),potTxt(p),`<button onclick="draftOffer(${i})">選他</button>`]))):'<p>選秀在上半季結束後舉行。</p>';
 const every=f=>S.teams.flatMap((t,i)=>all2(t).filter(f).map(p=>({p,i}))),games=S.half*60+S.day;
 const top=(title,list,f,fmt)=>`<h2>${title}</h2>`+table(['球員','球隊','數值'],list.sort((a,b)=>f(b.p)-f(a.p)).slice(0,5).map(x=>tr([x.p.name,TEAMS[x.i],fmt(x.p)],x.i===S.me?'class="me"':'')));
@@ -543,7 +543,7 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.3.1';let started=false;
+const VER='0.3.2';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
@@ -553,8 +553,15 @@ function openMail(id){mailSel=id;const m=(S.mail||[]).find(x=>x.id===id);if(m){m
 function inbox(){const l=mails(),m=l.find(x=>x.id===mailSel);
 if(m)return `<div class="row"><button onclick="mailSel=null;draw();scrollTo(0,0)">‹ 回信箱</button></div><section><h2>${m.t}</h2><p><small>${m.d}</small></p>${m.b}</section>`;
 return `<h2>信箱</h2><div class="row"><button onclick="readAll()">全部已讀</button><button onclick="delRead()">刪除已讀</button></div><div class="maillist">${l.map(x=>`<button class="${x.r?'':'unread'}" onclick="openMail(${typeof x.id==='string'?`'${x.id}'`:x.id})"><span>${x.r?'':'● '}${x.t}</span><small>${x.d}</small></button>`).join('')||'<p><small>目前沒有通知。</small></p>'}</div>`}
+// ===== 我的報價：談約中的狀況，和這個休賽季的結果 =====
+function logBid(p,o,r){if(!o)return;if(S.bids?.y!==S.year)S.bids={y:S.year,l:[]};S.bids.l=S.bids.l.filter(x=>x.n!==p.name||x.pos!==p.pos);S.bids.l.unshift({n:p.name,pos:p.pos,y:o.y,c:o.c,r})}
+// 談約期每過一天，比對報價過的球員去了哪裡
+function trackBids(fn){return function(){const before=S.fa.filter(p=>p.bid).map(p=>[p,{...p.bid}]);fn();before.forEach(([p,o])=>{if(p.bid&&S.fa.includes(p))return;const t=S.teams.findIndex(t=>all2(t).includes(p));logBid(p,o,t===S.me?'✅ 簽下了':t>=0?`❌ 被${TEAMS[t]}簽走`:S.fw?'❌ 預算不足，報價取消':'❌ 期限到，沒談成')})}}
+function bidBox(){const now=S.fw?S.fa.map((p,i)=>({p,i})).filter(x=>x.p.bid):[],done=S.off&&S.bids?.y===S.year?S.bids.l.filter(x=>!now.some(q=>q.p.name===x.n&&q.p.pos===x.pos)):[];
+if(!now.length&&!done.length)return S.fw?'<section><b>我的報價</b><p><small>還沒有報價。報價後會顯示在這裡。</small></p></section>':'';
+return `<section><b>我的報價${now.length?`（談約中 ${now.length} 人・第 ${S.fw.d}/14 天）`:''}</b>${now.length?`<p><small>談約中的報價共 ${money(reserved())}，都成交後剩 ${money(avail()-reserved())}</small></p>`:''}${now.map(({p,i})=>`<div class="item">${link(p,'fa',i)} ${tag(p)} ${chip(ov(p))}<br>你出 ${offerText(p,p.bid)}<br><small>${beaten(p)?`⚠️ ${TEAMS[p.ai.t]}比較高：${offerText(p,p.ai)}`:p.ai?`🟢 你領先${TEAMS[p.ai.t]}（${offerText(p,p.ai)}）`:'🟢 考慮中，目前沒有其他球隊出價'}</small><div class="row"><button class="go" onclick="offer(${i})">改報價</button><button onclick="quit(${i})">撤回</button></div></div>`).join('')}${done.map(x=>`<div class="item"><b>${x.n}</b>（${x.pos}）<br>${x.r}<br><small>你出 ${x.y} 年・年薪 ${money(x.c*12)}</small></div>`).join('')}</section>`}
 const news=(title,fn)=>function(...a){msg='';fn(...a);if(msg){post(title,`<p>${msg}</p>`);save();draw()}};
-faDay=news('自由市場動態',faDay);offMonth=news('休賽季消息',offMonth);rwDay=news('續約期消息',rwDay);
+faDay=news('自由市場動態',trackBids(faDay));offMonth=news('休賽季消息',offMonth);rwDay=news('續約期消息',rwDay);
 const basePick=draftPick;draftPick=function(i){const d=S.draft;basePick(i);if(!S.draft){post('季中選秀結果',`<p>${d.news.join('<br>')}</p>`);save();draw()}};
 function manualSave(){try{localStorage.setItem(KEY,JSON.stringify(S));msg='遊戲已儲存'}catch(e){msg='儲存失敗：這個瀏覽器不允許儲存'}draw()}
 function readAll(){(S.mail||[]).forEach(m=>m.r=1);save();msg='通知已全部標為已讀';draw()}
@@ -572,7 +579,7 @@ function guide(){const G=[
 ['陣容（一軍／二軍）','用下拉選單切換打者或投手，「自動整隊」只整理目前看的那一類。一軍投手可選 5 或 6 人輪值；先發、中繼、終結可自由指定。點球員名字可在球員卡做異動。一軍上限 28 人，全隊 60 人。'],
 ['其他球隊','在「陣容」裡。選一支球隊，看它的一二軍名單、戰績和方針，點球員名字看球員卡。'],
 ['比賽（戰績／排行榜）','戰績看上半季、全年排名和最近比賽，「詳細數據」看單場成績。排行榜看各項數據領先者。'],
-['自由市場','用排序按鈕找人，談約時填年數和年薪（最低 84 萬），不用簽約金。'],
+['自由市場','用排序按鈕找人，談約時填年數和年薪（最低 84 萬），不用簽約金。報價過的球員會列在最上面的「我的報價」，看得到目前狀況和最後有沒有簽到。'],
 ['選秀','上半季結束後舉行，共 5 輪。輪到你時選一人，直接簽 3 年、年薪 84 萬，進二軍。前兩年沒上一軍不會降士氣。'],
 ['交易','先點對方球隊，可切換我方或對方球員並依位置篩選，每邊最多 3 人。勾選自己的球員後按「向各隊問價」可看各隊出價。休賽季交易不受 60 人限制，開季前要降到 60 人。保護中的新秀不能交易。'],
 ['財務','看預算、球迷關注度和代言合約，設定球探預算與球團設施（設施升級後不能降級），也能提前談續約。打者上季 OPS+ 低於 100，續約時會適度減薪。'],
