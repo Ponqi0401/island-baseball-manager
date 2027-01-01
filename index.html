@@ -361,7 +361,8 @@ const lineup=t=>{const a=t.a.filter(p=>!isP(p)&&!p.inj),B=a.length<9?a.concat(t.
 function hurt(p,mineP,farmP){let r=farmP?.0022:.0042;r*=p.en<40?3:p.en<60?2:1;if(p.age>=33)r*=1.5;if(p.trait==='鐵人')r*=.5;if(isP(p))r*=1.2;if(Math.random()>=r)return;
 const x=Math.random(),lvl=x<.7?0:x<.95?1:2,any=l=>l[R(l.length)];let d=lvl===0?3+R(8):lvl===1?15+R(26):80+R(71);if(mineP)d=Math.ceil(d*(1-.1*lv('fm')));
 p.inj={d,lvl,n:any(isP(p)?[['手指起水泡','背部緊繃','小腿抽筋'],['手肘發炎','肩膀發炎','側腹拉傷'],['手肘韌帶斷裂','肩關節唇撕裂']][lvl]:[['腳踝扭傷','手腕挫傷','背部緊繃'],['大腿拉傷','側腹拉傷','手指骨折'],['前十字韌帶斷裂','阿基里斯腱斷裂']][lvl])};
-if(mineP&&lvl)(S.alert=S.alert||[]).push(`${p.name}：${p.inj.n}，預計缺陣 ${d} 個比賽日`)}
+if(mineP&&lvl)(S.alert=S.alert||[]).push(`${tag(p)} <b>${p.name}</b>（${whichTeam(p)}）<br>${p.inj.n}，預計缺陣 ${d} 個比賽日`)}
+const whichTeam=p=>S.teams[S.me].a.includes(p)?'一軍':'二軍';
 function heal(p,days){if(!p.inj)return;p.inj.d-=days;if(p.inj.d>0)return;if(p.inj.lvl===2){const n=p.age<=25?1+R(2):p.age<=30?2+R(3):3+R(4);for(const k in KEYS)if(p[k])p[k]=Math.max(20,p[k]-n)}delete p.inj}
 function rest(){S.teams.forEach((t,ti)=>all2(t).forEach(p=>{const was=p.inj;const d=p.today===1?p.sta*.08-7.5-(p.fp==='捕手'||p.pos==='捕手'?3:0):p.today===2?p.sta*.2-60:p.today===3?p.sta*.1-(p.pit||16)*1.2:(isP(p)?12:15)*(p.trait==='派對咖'?.6:p.trait==='鐵人'?1.4:1);if(was){p.miss=(p.miss||0)+1;heal(p,1)}else if(p.today)hurt(p,ti===S.me,p.onFarm);p.en=Math.max(0,Math.min(100,p.en+d));if(p.en<70)p.hold=1;else if(p.en>=90){delete p.hold;delete p.sit}delete p.today;delete p.pit;delete p.onFarm}))}
 const fresh=()=>S.teams.forEach(t=>all2(t).forEach(p=>p.en=100));
@@ -421,7 +422,10 @@ if(g.w<0){r[a].t++;r[h].t++}else{const [W,L]=g.w?[h,a]:[a,h];r[W].w++;r[L].l++}S
 if(S.cal?.y!==S.year)S.cal={y:S.year,g:{}};S.cal.g[S.half*60+S.day]=S.log.map(g=>[g.a,g.h,g.as,g.hs]);
 b4.forEach((v,p)=>{const d=(isP(p)?p.outs:p.ab+p.bb)-v;if(d>0&&mo(p)<75){p.got=1;p.mp=(p.mp||0)+d;while(p.mp>=15){p.mp-=15;p.mo=mo(p)+1}}});farm();rest();if(S.day%20===19)develop();if(++S.day===60){fresh();S.champ.push(order(i=>S.rec[S.half][i])[0]);S.half++;S.day=0}}
 function sim(n){if(evPending()){evShow();return}if(n===1&&tab!=='首頁'&&tab!=='行事曆')tab='戰績';calM=null;if(msg=problem()){draw();return}const h=S.half;delete S.alert;while(n--&&S.half===h&&!S.alert&&!evPending())day();save();draw();afterDay()}
-function afterDay(){if(S.alert){dialog('<h2>傷兵消息</h2>'+S.alert.map(x=>`<p>${x}</p>`).join('')+'<p><small>模擬已暫停，需要的話先調整陣容。</small></p>');delete S.alert}else if(evPending())evShow()}
+// 有一軍球員受傷就優先跳一軍
+function goHurt(k,v){document.getElementById('card').close();vw=v;go(k)}
+function afterDay(){if(S.alert){const l=S.alert.map(x=>`<p>${x}</p>`),x=S.alert.find(x=>x.includes('（一軍）'))||S.alert[0],k=x.includes('（一軍）')?'一軍':'二軍',v=/>(先發|中繼|終結|投手)</.test(x)?'投手':'打者';
+dialog('<h2>傷兵消息</h2>'+l.join('')+`<p><small>模擬已暫停，需要的話先調整陣容。</small></p><div class="row"><button class="go" onclick="goHurt('${k}','${v}')">去調整陣容（${k}${v}）</button></div>`);const b=document.getElementById('card').querySelector('form button');if(b)b.textContent='知道了';delete S.alert}else if(evPending())evShow()}
 function addSeries(a,b,need,bonus,label){S.post.push({a,b,need,bonus,label,x:bonus,y:0,g:0,s:[]})}
 function playoffs(){if(evPending()){evShow();return}if(msg=problem()){draw();return}poInit();runGen(playoffsG());if(tab!=='首頁')tab='戰績';save();draw()}
 function poInit(){if(!S.post){S.post=[];const [c1,c2]=S.champ,o=order(year);if(c1===c2){const [p,q]=o.filter(i=>i!==c1);S.po={fin:c1,fb:1};addSeries(p,q,3,0,'季後挑戰賽（五戰三勝）')}else{const [top,oth]=o.indexOf(c1)<o.indexOf(c2)?[c1,c2]:[c2,c1];S.po={fin:top,fb:0};addSeries(oth,o.find(i=>i!==c1&&i!==c2),3,1,'季後挑戰賽（五戰三勝）')}}}
@@ -548,7 +552,7 @@ box.oninput=run;w.before(box);w.after(bar);run()}
 const Q={};let lastMsg='';
 const up=document.createElement('button');up.id='up';up.textContent='↑';up.setAttribute('aria-label','回到頂端');up.hidden=true;up.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(up);addEventListener('scroll',()=>up.hidden=scrollY<500);
 
-const VER='0.3.5';let started=false;
+const VER='0.3.6';let started=false;
 function post(t,b){S.mail=S.mail||[];S.mail.unshift({id:Date.now()+Math.random(),t,b,d:`${2025+S.year} 年 ${S.off?'休賽季':date()}`,r:0});S.mail.length=Math.min(S.mail.length,50)}
 let mailSel=null;
 function mails(){if(S.off&&S.rep!==S.year){S.rep=S.year;post('本季能力變化',report().replace(/<button[^>]*>(.*?)<\/button>/g,'$1'));save()}
@@ -1002,7 +1006,7 @@ return `<section><h2>票價</h2><div class="pxs">${PRICE.map((x,k)=>{const t=bas
 // ===== 主流程 =====
 function day(){runGen(dayG())}
 function* dayG(ctl){const hurt=new Set(mine().filter(p=>p.inj)),low=new Set(mine().filter(sad));yield* playDayG(ctl);
-mine().filter(p=>p.inj&&!hurt.has(p)).forEach(p=>post('傷病：'+p.name,`<p>${p.name}（${p.pos}）${p.inj.n}，預計缺陣 ${p.inj.d} 天。</p>`));
+mine().filter(p=>p.inj&&!hurt.has(p)).forEach(p=>post('傷病：'+p.name,`<p>${tag(p)} <b>${p.name}</b>（${whichTeam(p)}）<br>${p.inj.n}，預計缺陣 ${p.inj.d} 天。</p>`));
 mine().filter(p=>sad(p)&&!low.has(p)).forEach(p=>post('士氣低落：'+p.name,`<p>${p.name}（${p.pos}）目前士氣 ${mo(p)}。多給出賽機會會回升。</p>`));
 if(!S.off&&!S.po&&!S.draft&&Math.random()<.06)cpuTrade();
 if(!S.off&&!S.draft&&S.day%5===0)cpuManage();
